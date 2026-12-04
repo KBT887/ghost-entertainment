@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const pub = join(root, 'public');
-const routes = [/^\/events\/[\w-]+$/, /^\/success$/, /^\/door$/, /^\/admin$/, /^\/revenue$/, /^\/staff$/, /^\/access$/, /^\/$/];
+const routes = [/^\/events\/[\w-]+$/, /^\/success$/, /^\/door$/, /^\/admin$/, /^\/revenue$/, /^\/staff$/, /^\/access$/, /^\/privacy$/, /^\/terms$/, /^\/$/];
 const problems = [];
 const ok = (msg) => console.log(`  ✓ ${msg}`);
 

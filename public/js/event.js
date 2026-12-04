@@ -60,6 +60,8 @@ if (qs.get('canceled')) {
 let external = null; // Eventbrite link when online checkout is closed
 let feeCfg = null;   // { perTicket } from the server
 const feeFor = (sub, n) => (feeCfg && sub > 0 ? (feeCfg.perTicket || 0) * n : 0);
+// The price a buyer sees on a card: the ticket (after any promo) plus its share of the fee, as the server will charge it.
+const allIn = (t) => { const p = t.price - offFor(t.id, t.price); return p > 0 && feeCfg ? p + (feeCfg.perTicket || 0) : p; };
 
 // ---------- Promo codes ----------
 // The server checks the code again and applies it at checkout; this only previews the price.
@@ -168,8 +170,9 @@ async function load(quiet = false) {
   external = cfg && cfg.salesOpen === false ? event.eventbriteUrl || null : null;
   document.querySelector('.tickets')?.classList.toggle('is-external', !!external);
   const note = document.querySelector('.tickets header p');
-  if (note) note.textContent = external ? 'Tickets are sold through Eventbrite.' : 'Plus a $1.32 service fee per ticket.';
-  feeCfg = cfg?.fee || null;
+  // No fee on Eventbrite (it sets its own) or in demo mode (the server charges none).
+  feeCfg = external || cfg?.demoMode ? null : cfg?.fee || null;
+  if (note) note.textContent = external ? 'Tickets are sold through Eventbrite.' : feeCfg ? `Prices include a ${money(feeCfg.perTicket)} service fee per ticket.` : '';
   if (!quiet) renderDetails();
   // Drop anything from the cart that is no longer buyable.
   for (const t of event.tiers) {
@@ -275,7 +278,7 @@ function renderTiers() {
           ${s.text && !gone ? `<div class="tier-status ${s.cls}">${esc(s.text)}</div>` : ''}
         </div>
         <div class="tk-stub">
-          <div class="tier-price">${money(t.price)}</div>
+          <div class="tier-price">${money(allIn(t))}</div>
           ${gone ? '<span class="tk-stamp">Sold out</span>' : ''}
           ${!on && !gone && s.text ? `<span class="tk-when">${esc(s.text)}</span>` : ''}
           ${on && !external && t.eventbriteOnly && event.eventbriteUrl ? `
@@ -331,15 +334,16 @@ function update() {
   else if (promo && promo.remaining != null && eligibleCount() > promo.remaining) promoMessage(`${promo.code} only has ${promo.remaining} use${promo.remaining === 1 ? '' : 's'} left.`, true);
   else if (promo) promoMessage('');
   els.total.textContent = money(sum);
-  els.totalLabel.textContent = n ? `${n} ticket${n > 1 ? 's' : ''}${fee ? ` + ${money(fee)} fee` : ''}` : 'Total';
+  els.totalLabel.textContent = n ? `${n} ticket${n > 1 ? 's' : ''}${fee ? ` ${money(sub)} + ${money(fee)} fee` : ''}` : 'Total';
   els.btn.disabled = n === 0 || needsLadiesOk();
   els.btn.innerHTML = n && needsLadiesOk() ? 'Tick the box above to continue'
     : n && sum === 0 ? `Get free tickets ${icons.arrow}`
     : n ? `Checkout · ${money(sum)} ${icons.arrow}` : event?.soldOut ? 'Sold out' : 'Select tickets';
 
+  for (const t of event.tiers) { const el = els.tiers.querySelector(`[data-tier="${t.id}"] .tier-price`); if (el) el.textContent = money(allIn(t)); } // a promo changes the card prices
   const onSale = event.tiers.filter((t) => t.state === 'on_sale');
   els.barLabel.textContent = n ? `${n} ticket${n > 1 ? 's' : ''}` : onSale.length ? 'Tickets from' : 'Tickets';
-  els.barTotal.textContent = n ? money(sum) : onSale.length ? money(Math.min(...onSale.map((t) => t.price))) : 'Sold out';
+  els.barTotal.textContent = n ? money(sum) : onSale.length ? money(Math.min(...onSale.map(allIn))) : 'Sold out';
   els.barBtn.textContent = n ? 'Checkout' : 'Get tickets';
 }
 

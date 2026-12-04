@@ -1,7 +1,7 @@
 // Ghost Staff service worker. Only the staff pages (/door, /revenue, /admin, /staff) and their files are handled;
 // the public site, ticket checkout and every /api call pass straight through to the network, untouched.
 // Network first, so staff always get the newest version; the saved copy is only used when the signal drops.
-const CACHE = 'ghost-staff-v3';
+const CACHE = 'ghost-staff-v4';
 const STAFF_PAGES = ['/door', '/revenue', '/admin', '/access', '/staff'];
 const STAFF_FILES = /^\/(js\/(door|revenue|admin|access|insights|common|qr-scan|cap)\.js|js\/vendor\/jsQR\.js|styles\.css|app\/.*|assets\/(logo-alpha\.webp|favicon\.svg))$/;
 
