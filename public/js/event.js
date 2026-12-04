@@ -387,8 +387,13 @@ async function checkout() {
   els.btn.setAttribute('aria-busy', 'true');
   try {
     const items = [...cart.entries()].map(([tierId, qty]) => ({ tierId, qty }));
-    const { url } = await api('/api/checkout', { method: 'POST', body: { eventSlug: slug, items, ...buyer(), ladiesConfirmed: els.ladiesOk.checked, promo: promo?.code || undefined } });
-    location.assign(url);
+    // This browser's last unpaid checkout: sent back so the server can release that hold (and only that one).
+    const holdKey = `ge-hold:${slug}`;
+    let hold;
+    try { hold = JSON.parse(localStorage.getItem(holdKey) || 'null') || undefined; } catch {}
+    const r = await api('/api/checkout', { method: 'POST', body: { eventSlug: slug, items, ...buyer(), ladiesConfirmed: els.ladiesOk.checked, promo: promo?.code || undefined, hold } });
+    try { if (r.hold) localStorage.setItem(holdKey, JSON.stringify(r.hold)); } catch {}
+    location.assign(r.url);
   } catch (err) {
     if (err.data?.promo) { promo = null; store.set(null); showPromo(); update(); }
     showError(err.message);

@@ -145,6 +145,27 @@ test('20 walk-ins from different phones at once all count', async () => {
   assert.equal((await store.kvGet(`walkinlog:${event.slug}`)).length, 20);
 });
 
+test('check-in: a ticket only admits at its own event, and undo still works', async () => {
+  const { token } = (await login('owner-pass-1')).data;
+  const r = await checkout(newIp(), 'ge.test.door@gmail.com');
+  const store = await getStore();
+  const { code } = (await store.getOrder(new URL(r.data.url, base).searchParams.get('order'))).tickets[0];
+  const otherNight = { ...event, slug: 'test-other-night', name: 'Other Night' };
+  events.push(otherNight);
+  try {
+    const scan = (eventSlug) => call('/api/admin/checkin', { token, body: { code, eventSlug } });
+    const wrong = await scan(otherNight.slug);
+    assert.equal(wrong.status, 409);
+    assert.equal(wrong.data.result, 'wrong-event');
+    assert.match(wrong.data.error, new RegExp(`for ${event.name}, not Other Night`));
+    assert.equal((await scan(undefined)).status, 400);
+    assert.equal((await store.findTicket(code)).ticket.checkedInAt, null); // refused scans admit nobody
+    assert.equal((await scan(event.slug)).data.result, 'admitted');
+    assert.equal((await call('/api/admin/checkin/undo', { token, body: { code } })).status, 200);
+    assert.equal((await scan(event.slug)).data.result, 'admitted');
+  } finally { events.splice(events.indexOf(otherNight), 1); }
+});
+
 test('checkout: 30 attempts per address per 10 minutes, then 429', async () => {
   const ip = newIp();
   for (let i = 0; i < 30; i++) assert.equal((await call('/api/checkout', { ip, body: { eventSlug: 'no-such-event' } })).status, 404);
@@ -161,6 +182,8 @@ test('checkout works and saves a hashed address, never the raw one', async () =>
   assert.equal(order.status, 'paid'); // demo mode
   assert.match(order.ipHash, /^[\w-]{22}$/);
   assert.ok(!JSON.stringify(order).includes(ip));
+  assert.equal((await call(`/api/orders/confirm?order=${order.id}&t=${order.accessToken}`)).status, 200);
+  assert.equal((await call(`/api/orders/confirm?order=${order.id}&t=${'x'.repeat(order.accessToken.length)}`)).status, 404);
 });
 
 // Demo checkouts are paid at once, so unpaid holds are made directly in the store.
@@ -185,12 +208,17 @@ test('checkout: at most 30 unpaid tickets held from one address', async () => {
   assert.equal((await checkout(newIp(), 'ge.test.fifth@gmail.com', 2)).status, 200); // another address is fine
 });
 
-test('checkout: a new checkout with the same email releases its older unpaid order', async () => {
+test('checkout: only the browser holding the access token can release its older unpaid order', async () => {
   const ip = newIp();
   const old = await hold(await addressHash(ip), 'ge.test.again@gmail.com', 3);
   const other = await hold('someone-else', 'ge.test.other@gmail.com', 1);
-  assert.equal((await checkout(ip, 'GE.Test.Again@gmail.com')).status, 200);
   const store = await getStore();
+  // Someone who only knows the email (or guesses a token) cannot cancel it.
+  assert.equal((await checkout(newIp(), 'GE.Test.Again@gmail.com')).status, 200);
+  assert.equal((await checkout(newIp(), 'ge.test.again@gmail.com', 1, { hold: { order: old.id, t: 'x'.repeat(old.accessToken.length) } })).status, 200);
+  assert.equal((await store.getOrder(old.id)).status, 'pending');
+  // The buyer's own browser sends the token back and releases it.
+  assert.equal((await checkout(ip, 'ge.test.again@gmail.com', 1, { hold: { order: old.id, t: old.accessToken } })).status, 200);
   assert.equal((await store.getOrder(old.id)).status, 'canceled');
   assert.equal((await store.getOrder(other.id)).status, 'pending');
 });

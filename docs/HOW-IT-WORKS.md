@@ -80,7 +80,7 @@ sequenceDiagram
   Server-->>Browser: tickets with QR images
 ```
 
-On a full refund, the `charge.refunded` webhook marks the order `refunded`, and the door app rejects its tickets (`app.js`, `POST /api/admin/checkin`).
+On a full refund, the `charge.refunded` webhook marks the order `refunded`, and the door app rejects its tickets (`app.js`, `POST /api/admin/checkin`). A refund is final: `markPaid()` leaves a refunded order alone, so a late `checkout.session.completed` webhook or an old `/success?session_id=...` link cannot turn it back into `paid`, and the confirmation page answers 410.
 
 ## Demo mode
 
@@ -92,7 +92,7 @@ A pending order holds its tickets until it expires. `holding()` in `lib/store.js
 
 `availability()` in `app.js` adds Eventbrite sales, manual sales listed in `data/events.js` and the store's holds, then compares them with each tier's `quantity` and the event's `capacity`.
 
-The hold lasts 30 minutes (`HOLD_MINUTES`). Backing out of Stripe calls `POST /api/checkout/cancel`, which frees the tickets. If the buyer walks away, Stripe sends `checkout.session.expired` and the order becomes `expired`.
+The hold lasts 30 minutes (`HOLD_MINUTES`). Backing out of Stripe calls `POST /api/checkout/cancel`, which frees the tickets. If the buyer walks away, Stripe sends `checkout.session.expired` and the order becomes `expired`. Starting a new checkout releases the browser's previous hold: `public/js/event.js` keeps the last order id and access token in `localStorage` (`ge-hold:<slug>`) and sends them back, and the server cancels that order only when the token matches (`tokenMatches()`). Knowing a buyer's email is not enough.
 
 After creating the order, `POST /api/checkout` calls `availability()` a second time. If the numbers went over, the new order is set to `failed` and the buyer gets a "just sold out" message. This re-check is not a database lock. Two buyers who race for the last ticket can both be turned away.
 
@@ -126,7 +126,7 @@ Signing in goes through `POST /api/admin/login`, which trades the password for a
 
 **Scanning.** `public/js/qr-scan.js` uses the browser's `BarcodeDetector` when it reads QR codes, and falls back to the jsQR library otherwise. `door.js` ignores the same code for four seconds and runs one check at a time. Staff can also type a code, or look a buyer up by email (`GET /api/admin/lookup`).
 
-**Check-in.** `POST /api/admin/checkin` calls `store.checkIn()`. In Postgres this is one `update ... where checked_in_at is null`, so two phones cannot both admit one ticket.
+**Check-in.** `door.js` sends the code with the slug of the night it is scanning. A ticket bought for another event gets 409 and a "Wrong night" screen that names its event; a request without a known slug gets 400. Otherwise `POST /api/admin/checkin` calls `store.checkIn()`. In Postgres this is one `update ... where checked_in_at is null`, so two phones cannot both admit one ticket.
 
 ![The door app after a valid ticket: a green screen with the word Admit, the guest's name and the ticket code](img/door-admit.jpg)
 
@@ -142,10 +142,11 @@ Signing in goes through `POST /api/admin/login`, which trades the password for a
 
 ```mermaid
 sequenceDiagram
-  Phone->>Server: POST /api/admin/checkin (code, x-admin-key)
+  Phone->>Server: POST /api/admin/checkin (code, eventSlug, x-admin-key)
   Server->>Server: roleFor(): owner or door
   Server->>Store: findTicket(code)
   Store-->>Server: ticket and order
+  Server-->>Phone: another event? 409 wrong night
   Server-->>Phone: refunded? 410 invalid
   Server-->>Phone: Treats ticket? verify
   Phone->>Server: same call with ladies=lady
