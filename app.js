@@ -796,13 +796,13 @@ app.post('/api/admin/walkin', requireDoor, wrap(async (req, res) => {
   const event = findEvent(String(req.body?.eventSlug || '')) || events[0];
   const delta = Math.max(-1, Math.min(1, Math.trunc(Number(req.body?.delta) || 0)));
   const store = await getStore();
-  const key = `walkins:${event.slug}`;
-  const n = Math.max(0, ((await store.kvGet(key)) || 0) + delta);
-  await store.kvSet(key, n);
-  const logKey = `walkinlog:${event.slug}`;
-  const log = (await store.kvGet(logKey)) || [];
-  if (delta > 0) log.push(new Date().toISOString()); else if (delta < 0) log.pop();
-  await store.kvSet(logKey, log);
+  const n = await store.kvUpdate(`walkins:${event.slug}`, (v) => Math.max(0, (v || 0) + delta));
+  const at = new Date().toISOString();
+  await store.kvUpdate(`walkinlog:${event.slug}`, (log) => {
+    log = log || [];
+    if (delta > 0) log.push(at); else if (delta < 0) log.pop();
+    return log;
+  });
   res.json({ walkins: n });
 }));
 
@@ -815,22 +815,22 @@ app.post('/api/admin/walkin', requireDoor, wrap(async (req, res) => {
 // A sale is only ever counted once; a paid walk-in also counts +1 inside.
 const SQ_PENDING_MS = 2 * 3600 * 1000;
 async function recordDoorSale(store, event, pend, res) {
-  const key = `doorsales:${event.slug}`;
-  const list = (await store.kvGet(key)) || [];
-  let walkins = (await store.kvGet(`walkins:${event.slug}`)) || 0;
-  if (list.some((d) => d.state === pend.state)) return { duplicate: true, walkins };
   const sale = { state: pend.state, kind: pend.kind, amount: pend.amount, code: pend.code || '', tx: String(res.tx || '').slice(0, 80),
     clientTx: String(res.clientTx || '').slice(0, 80), by: pend.by || '', at: new Date().toISOString() };
-  list.push(sale);
-  await store.kvSet(key, list);
-  if (pend.kind === 'walkin') {
-    walkins += 1;
-    await store.kvSet(`walkins:${event.slug}`, walkins);
-    const logKey = `walkinlog:${event.slug}`;
-    const log = (await store.kvGet(logKey)) || [];
-    log.push(sale.at);
-    await store.kvSet(logKey, log);
+  let duplicate = false;
+  // The duplicate check runs inside the locked update, so two reports of one sale count it once.
+  await store.kvUpdate(`doorsales:${event.slug}`, (list) => {
+    list = list || [];
+    duplicate = list.some((d) => d.state === pend.state);
+    if (!duplicate) list.push(sale);
+    return list;
+  });
+  if (duplicate || pend.kind !== 'walkin') {
+    const walkins = (await store.kvGet(`walkins:${event.slug}`)) || 0;
+    return duplicate ? { duplicate, walkins } : { sale, walkins };
   }
+  const walkins = await store.kvUpdate(`walkins:${event.slug}`, (v) => (v || 0) + 1);
+  await store.kvUpdate(`walkinlog:${event.slug}`, (log) => [...(log || []), sale.at]);
   return { sale, walkins };
 }
 
@@ -1011,12 +1011,13 @@ app.post('/api/admin/checkin', requireDoor, wrap(async (req, res) => {
   // who scanned it (door staff type their name on unlock): shown when the same ticket comes back
   const staff = String(req.get('x-door-staff') || '').trim().slice(0, 40);
   const byKey = `scanby:${hit.order.eventSlug}`;
-  const byMap = (await store.kvGet(byKey)) || {};
-  if (!hit.already && staff && !byMap[code]) await store.kvSet(byKey, { ...byMap, [code]: staff });
+  const byMap = !hit.already && staff
+    ? await store.kvUpdate(byKey, (m) => (m?.[code] ? m : { ...m, [code]: staff }))
+    : (await store.kvGet(byKey)) || {};
   if (!hit.already && upgraded) {
-    const key = `upgrades:${hit.order.eventSlug}`;
-    const list = (await store.kvGet(key)) || [];
-    if (!list.some((u) => u.code === code)) await store.kvSet(key, [...list, { code, fee, at: new Date().toISOString() }]);
+    const at = new Date().toISOString();
+    await store.kvUpdate(`upgrades:${hit.order.eventSlug}`, (list) =>
+      ((list || []).some((u) => u.code === code) ? list : [...(list || []), { code, fee, at }]));
   }
   res.json({
     upgraded,
@@ -1038,9 +1039,7 @@ app.post('/api/admin/checkin/undo', requireDoor, wrap(async (req, res) => {
   const code = String(req.body?.code || '').trim().toUpperCase();
   const hit = await store.undoCheckIn(code);
   if (!hit) return res.status(404).json({ error: 'No ticket with that code.' });
-  const key = `upgrades:${hit.order.eventSlug}`;
-  const list = (await store.kvGet(key)) || [];
-  if (list.some((u) => u.code === code)) await store.kvSet(key, list.filter((u) => u.code !== code));
+  await store.kvUpdate(`upgrades:${hit.order.eventSlug}`, (list) => (list || []).filter((u) => u.code !== code));
   res.json({ code, checkedInAt: hit.ticket.checkedInAt });
 }));
 
