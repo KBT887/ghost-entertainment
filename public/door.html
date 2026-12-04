@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Door · Ghost Entertainment</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#050506">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders:opsz,wght@10..72,600..900&family=Instrument+Sans:wght@400;500;600;700&display=swap">
+  <script>document.documentElement.classList.add('js')</script>
+  <link rel="manifest" href="/app/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/app/apple-touch-icon.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/app/launch-1179x2556.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/app/launch-1290x2796.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/app/launch-1206x2622.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/app/launch-1320x2868.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/app/launch-1170x2532.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/app/launch-1284x2778.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/app/launch-828x1792.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/app/launch-750x1334.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/app/launch-1125x2436.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Ghost Staff">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <script src="/app/app.js?v=4"></script>
+  <link rel="stylesheet" href="/styles.css?v=rev11">
+  <link rel="stylesheet" href="/app/staff.css?v=10">
+  <link rel="stylesheet" href="/app/staff.css?v=6">
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell">
+      <a class="brand" href="/" aria-label="Ghost Entertainment home"><img src="/assets/logo-alpha.webp" alt="Ghost Entertainment" width="112" height="30"></a>
+      <nav class="nav admin-nav" aria-label="Staff">
+        <a class="btn btn--ghost btn--sm" href="/door" aria-current="page">Door</a>
+        <a class="btn btn--ghost btn--sm" href="/revenue">Admin</a>
+        <button class="btn btn--ghost btn--sm" id="lock" type="button" hidden>Lock</button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="shell door">
+    <section id="login" aria-labelledby="login-h" style="max-width:420px;margin:12vh auto 0">
+      <h1 class="h2" id="login-h">Door check-in</h1>
+      <p class="muted" style="margin:8px 0 0">Staff only.</p>
+      <form id="login-form" class="field" style="margin-top:28px">
+        <label for="staff">Your name</label>
+        <input class="input" id="staff" type="text" autocomplete="nickname" maxlength="40" required placeholder="So the team knows who scanned what">
+        <label for="pw" style="margin-top:10px">Door password</label>
+        <input class="input" id="pw" type="password" autocomplete="current-password" required>
+        <div id="login-err" class="form-error" role="alert" hidden style="margin:6px 0 0"></div>
+        <button class="btn btn--primary" type="submit" style="margin-top:8px">Unlock</button>
+      </form>
+    </section>
+
+    <section id="app" class="dk" hidden>
+      <header class="lg-title enter">
+        <h1>Door</h1>
+        <p class="lg-chip" id="ev-name"></p>
+      </header>
+
+      <!-- the one big thing: how many are inside, with the online limit as a ring -->
+      <div class="glass dk-count enter" aria-live="polite">
+        <div class="dk-count-main">
+          <span class="dk-count-label">Inside now</span>
+          <b id="k-inside" class="dk-num">0</b>
+          <p class="dk-sub"><span id="k-in">0</span> scanned · <span id="k-walk">0</span> walk-ins</p>
+        </div>
+        <div class="dk-ring" aria-hidden="true">
+          <svg viewBox="0 0 120 120"><circle class="dk-ring-track" cx="60" cy="60" r="50"/><circle class="dk-ring-fill" id="dk-ring" cx="60" cy="60" r="50"/></svg>
+          <div class="dk-ring-text"><b id="k-sold">0</b><span>of <span id="k-cap">0</span></span></div>
+        </div>
+        <p class="dk-cap"><b id="k-left">0</b> tickets left online</p>
+        <div class="bar dk-bar" hidden><i id="k-bar" style="width:0"></i></div>
+      </div>
+
+      <!-- the main job -->
+      <button class="dk-scan enter" id="cam-btn" type="button"><span class="dk-scan-icon" data-icon="camera"></span><span>Scan tickets</span></button>
+
+      <div class="dk-walk enter">
+        <button class="glass dk-tile dk-tile--main" type="button" id="walk-add"><b>+1</b><span>Walk-in</span></button>
+        <button class="glass dk-tile" type="button" id="sq-walkin"><b>$25</b><span>On Square</span></button>
+        <button class="glass dk-tile dk-tile--quiet" type="button" id="walk-undo" aria-label="Undo one walk-in"><b>&minus;1</b><span>Undo</span></button>
+      </div>
+
+      <div class="sq-door dk-sq enter">
+        <div class="sq-wait glass" id="sq-wait" hidden role="status"><span id="sq-wait-text">Waiting for Square</span><button class="btn btn--ghost btn--sm" type="button" id="sq-wait-cancel">Cancel</button></div>
+      </div>
+
+      <!-- secondary jobs as a grouped list; each opens a sheet -->
+      <div class="glass lg-list enter">
+        <button class="lg-row" type="button" data-sheet="find-sheet"><span class="lg-row-icon" data-icon="search"></span><span class="lg-row-text"><b>Find a ticket</b><small>By code or email</small></span><span class="lg-chev" aria-hidden="true"></span></button>
+        <button class="lg-row" type="button" id="sq-other"><span class="lg-row-icon lg-row-icon--sq" aria-hidden="true">$</span><span class="lg-row-text"><b>Square: other amount</b><small id="sq-door-note">Paid on Square adds 1 inside by itself.</small></span><span class="lg-chev" aria-hidden="true"></span></button>
+        <button class="lg-row" type="button" data-sheet="tonight-sheet"><span class="lg-row-icon" data-icon="list"></span><span class="lg-row-text"><b>Tonight</b><small>Last scans and who scanned</small></span><span class="lg-chev" aria-hidden="true"></span></button>
+      </div>
+    </section>
+
+    <!-- bottom sheets (glass, slide up) -->
+    <dialog class="sheet" id="find-sheet" aria-labelledby="find-h">
+      <div class="sheet-grab" aria-hidden="true"></div>
+      <div class="sheet-head"><h2 id="find-h">Find a ticket</h2><button class="sheet-x" type="button" data-close aria-label="Close">Done</button></div>
+      <form id="check-form" class="dk-field">
+        <label for="code">Ticket code</label>
+        <div class="dk-row">
+          <input class="input input--code" id="code" placeholder="GE-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text">
+          <button class="btn btn--primary" type="submit">Check</button>
+        </div>
+      </form>
+      <form id="lookup-form" class="dk-field">
+        <label for="lookup">Or their email</label>
+        <div class="dk-row">
+          <input class="input" id="lookup" type="email" placeholder="name@email.com" autocomplete="off" spellcheck="false">
+          <button class="btn btn--primary" type="submit">Find</button>
+        </div>
+      </form>
+      <div id="lookup-results" aria-live="polite"></div>
+    </dialog>
+
+    <dialog class="sheet" id="tonight-sheet" aria-labelledby="tonight-h">
+      <div class="sheet-grab" aria-hidden="true"></div>
+      <div class="sheet-head"><h2 id="tonight-h">Tonight</h2><button class="sheet-x" type="button" data-close aria-label="Close">Done</button></div>
+      <h3 class="dk-sub-h">Last scans</h3>
+      <div id="recent"><p class="muted">Nobody scanned in yet.</p></div>
+      <h3 class="dk-sub-h">Scans by staff</h3>
+      <div id="by-staff"><p class="muted">No scans yet.</p></div>
+    </dialog>
+  </main>
+
+  <!-- full-screen scanner: camera, aiming box, torch, live count -->
+  <div class="scanner" id="scanner" hidden>
+    <video class="scanner-video" id="video" playsinline muted autoplay></video>
+    <div class="scanner-top">
+      <div class="scanner-count"><b id="s-inside">0</b><span>inside</span></div>
+      <div class="scanner-actions">
+        <button class="scanner-btn" id="torch" type="button" aria-pressed="false" aria-label="Flashlight">Light</button>
+        <button class="scanner-btn" id="cam-close" type="button" aria-label="Stop scanning">Done</button>
+      </div>
+    </div>
+    <span class="scanner-frame" aria-hidden="true"></span>
+    <p class="scanner-tip" id="scanner-tip">Hold the ticket QR inside the box</p>
+  </div>
+
+  <!-- the result, full screen: colour + icon + one word, so it reads from arm's length -->
+  <div class="result" id="result" hidden role="alertdialog" aria-live="assertive" aria-labelledby="result-word">
+    <div class="result-body">
+      <div class="result-icon" id="result-icon" aria-hidden="true"></div>
+      <h2 class="result-word" id="result-word"></h2>
+      <p class="result-name" id="result-name"></p>
+      <p class="result-sub" id="result-sub"></p>
+      <div class="result-actions" id="result-actions"></div>
+      <p class="result-tap" id="result-tap"></p>
+    </div>
+  </div>
+
+  <script type="module" src="/js/door.js?v=sq11"></script>
+  <script src="/app/staff.js?v=4" defer></script>
+</body>
+</html>

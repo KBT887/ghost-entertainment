@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Admin · Ghost Entertainment</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#050506">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders:opsz,wght@10..72,600..900&family=Instrument+Sans:wght@400;500;600;700&display=swap">
+  <script>document.documentElement.classList.add('js')</script>
+  <link rel="manifest" href="/app/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/app/apple-touch-icon.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/app/launch-1179x2556.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/app/launch-1290x2796.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/app/launch-1206x2622.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/app/launch-1320x2868.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/app/launch-1170x2532.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/app/launch-1284x2778.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/app/launch-828x1792.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/app/launch-750x1334.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/app/launch-1125x2436.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Ghost Staff">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <script src="/app/app.js?v=4"></script>
+  <link rel="stylesheet" href="/styles.css?v=rev11">
+  <link rel="stylesheet" href="/app/staff.css?v=10">
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell">
+      <a class="brand" href="/" aria-label="Ghost Entertainment home"><img src="/assets/logo-alpha.webp" alt="Ghost Entertainment" width="112" height="30"></a>
+      <nav class="nav admin-nav" aria-label="Staff">
+        <a class="btn btn--ghost btn--sm" href="/door">Door</a>
+        <a class="btn btn--ghost btn--sm" href="/revenue" aria-current="page">Admin</a>
+        <button class="btn btn--ghost btn--sm" id="lock" type="button" hidden>Lock</button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="shell door">
+    <nav class="admin-tabs" aria-label="Admin">
+      <a href="/revenue">Revenue</a>
+      <a href="/admin">Promos</a>
+      <a href="/access" aria-current="page">Door access</a>
+    </nav>
+    <section id="login" aria-labelledby="login-h" style="max-width:420px;margin:12vh auto 0">
+      <h1 class="h2" id="login-h">Door access</h1>
+      <p class="muted" style="margin:8px 0 0">Owner only.</p>
+      <form id="login-form" class="field" style="margin-top:28px">
+        <label for="pw">Owner password</label>
+        <input class="input" id="pw" type="password" autocomplete="current-password" required>
+        <div id="login-err" class="form-error" role="alert" hidden style="margin:6px 0 0"></div>
+        <button class="btn btn--primary" type="submit" style="margin-top:8px">Unlock</button>
+      </form>
+    </section>
+
+    <section id="app" hidden>
+      <h1 class="h2">Door access</h1>
+      <p class="muted" style="margin:10px 0 0">The door password opens only the Door page: check-in, walk-ins and Square. Revenue, Promos and this page stay on your owner password.</p>
+
+      <div class="panel access-panel">
+        <h2>Door password</h2>
+        <p class="access-status" id="dp-status">Checking…</p>
+
+        <form id="dp-form" class="field access-form" autocomplete="off">
+          <label for="dp-new">New door password</label>
+          <div class="row">
+            <input class="input access-input" id="dp-new" type="text" minlength="6" maxlength="64" required autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="At least 6 characters">
+            <button class="btn btn--ghost" type="button" id="dp-gen">Make one</button>
+          </div>
+          <p class="muted access-hint">Something easy to say out loud at the door, like <b>ghost-moon-4821</b>. Not your owner password.</p>
+          <div id="dp-err" class="form-error" role="alert" hidden></div>
+          <button class="btn btn--primary" type="submit" id="dp-save">Change door password</button>
+        </form>
+
+        <div id="dp-done" class="access-done" hidden role="status">
+          <p><b>Done.</b> Everyone on the old door password is signed out now.</p>
+          <p class="muted">Give your door team the new one:</p>
+          <p class="access-new" id="dp-shown"></p>
+          <button class="btn btn--ghost btn--sm" type="button" id="dp-copy">Copy</button>
+        </div>
+      </div>
+
+      <div class="panel access-panel">
+        <h2>After every party</h2>
+        <ol class="access-steps">
+          <li>Change the door password here. Everyone who had the old one loses access straight away, even with the app open.</li>
+          <li>Before the next party, give the new one only to the people working that door.</li>
+          <li>Each person signs in with their own name, so <b>Scans by staff</b> shows who let who in.</li>
+        </ol>
+        <button class="btn btn--ghost btn--sm access-off" type="button" id="dp-off">Turn the door password off</button>
+        <p class="muted access-hint">Off means only your owner password opens the door page.</p>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="/js/access.js?v=2"></script>
+  <script src="/app/staff.js?v=4" defer></script>
+</body>
+</html>

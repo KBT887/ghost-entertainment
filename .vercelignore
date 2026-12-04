@@ -1,0 +1,8 @@
+.env
+data/orders.json
+data/orders.json.tmp
+data/kv.json
+data/kv.json.tmp
+data/eventbrite.json
+node_modules
+.env.local

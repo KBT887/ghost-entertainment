@@ -1,0 +1,16 @@
+node_modules/
+.env
+.env.*
+!.env.example
+data/orders.json
+data/*.tmp
+data/kv.json
+data/eventbrite.json
+.vercel
+
+.vercel
+.env*
+
+# private data (guest email fingerprints, past revenue): deployed, never committed
+data/private.js
+.impeccable/

@@ -1,0 +1,282 @@
+/* Concept 03 "Four nights": each night's own colours become the field its chapter is printed on,
+   and its name is set as big as a marquee over its own pictures. */
+:root {
+  --ground: #050506;
+  --surface: #111114;
+  --ink: #f3f3f5;
+  --soft: #b9b9c2;
+  --accent: #ff7a1a;          /* Ghost's ticket orange, the only accent */
+  --on-accent: #0b0b0d;
+
+  /* every chapter is black; the photos and flyers bring the colour */
+
+  /* gothic is the main voice (it echoes the chrome GHOST wordmark); Bodoni for the formal
+     events, TOPSIDE and the BBQ launch. Blackletter stays mixed case: in all caps it stops being readable. */
+  --display: "Grenze Gotisch", "Times New Roman", serif;
+  --luxe: "Bodoni Moda", "Didot", serif;
+  --text: "Instrument Sans", system-ui, sans-serif;
+
+  --s-mega: clamp(5rem, 22vw, 22rem);
+  --s-hero: clamp(3.1rem, 8vw, 8.25rem);
+  --s-h2: clamp(2.4rem, 5.2vw, 4.75rem);
+  --s-body: 1.0625rem;
+  --s-small: 0.875rem;
+
+  --gutter: clamp(16px, 4vw, 56px);
+  --gap: clamp(120px, 14vw, 200px);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 400 var(--s-body)/1.55 var(--text); overflow-x: clip; }
+img, video { display: block; max-width: 100%; height: auto; }
+figure { margin: 0; }
+h1, h2, h3, p, dl, dd, ol { margin: 0; }
+ol { padding: 0; list-style: none; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+::selection { background: var(--accent); color: var(--on-accent); }
+
+.wrap { width: 100%; max-width: 1680px; margin-inline: auto; padding-inline: var(--gutter); }
+.skip { position: absolute; left: -999px; top: 8px; z-index: 50; background: var(--accent); color: var(--on-accent); padding: 10px 16px; border-radius: 999px; }
+.skip:focus { left: 8px; }
+
+/* ---------- buttons (fully round, chosen once) */
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px; border-radius: 999px;
+  font: 700 1rem/1 var(--text); text-decoration: none; white-space: nowrap; transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out); }
+.btn:active { transform: scale(0.97); }
+.btn-accent { background: var(--accent); color: var(--on-accent); }
+.btn-line { box-shadow: inset 0 0 0 2px currentColor; }
+.btn-sm { min-height: 40px; padding: 0 18px; font-size: 0.9375rem; }
+@media (hover: hover) and (pointer: fine) {
+  .btn-accent:hover { background: #ff8f3d; }
+  .btn-line:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+}
+.actions { display: flex; flex-wrap: wrap; gap: 12px; }
+
+/* ---------- top bar */
+.bar { position: absolute; inset: 0 0 auto; z-index: 10; display: flex; align-items: center; justify-content: space-between;
+  padding: 18px var(--gutter); }
+.bar-logo img { width: 112px; }
+.bar nav { display: flex; align-items: center; gap: clamp(14px, 2.4vw, 32px); font-weight: 500; }
+.bar nav a:not(.btn) { text-decoration: none; }
+.bar nav a:not(.btn):hover { text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 640px) { .bar nav a:not(.btn) { display: none; } }
+
+/* ---------- hero */
+.hero { position: relative; min-height: var(--shot-h, 100svh); display: grid; align-content: end; padding-bottom: clamp(28px, 5vw, 56px); isolation: isolate; }
+.hero-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; background: #0b0710; }
+.hero-shade { position: absolute; inset: 0; z-index: -1; background: linear-gradient(to top, rgba(5, 5, 6, 0.92) 0%, rgba(5, 5, 6, 0.55) 42%, rgba(5, 5, 6, 0.15) 75%); }
+.hero-title { font: 900 var(--s-hero)/0.86 var(--display); letter-spacing: -0.01em; max-width: 11em; text-wrap: balance; }
+.hero-lede { margin-top: 36px; max-width: 36rem; font-size: clamp(1.0625rem, 1.4vw, 1.25rem); }
+.hero .actions { margin-top: 28px; }
+.hero-caption { margin-top: 28px; color: var(--soft); font-size: var(--s-small); }
+
+/* ---------- the four nights, as a marquee list */
+.index { position: relative; padding-block: var(--gap) calc(var(--gap) * 0.75); }
+.index-title { font: 700 var(--s-h2)/1 var(--display); margin-bottom: 40px; color: var(--soft); }
+.index-list li + li { margin-top: clamp(18px, 2.2vw, 32px); }
+/* the line always sits under its name, so every row reads the same (BBQ is short and used to pull its line up beside it) */
+.index-list a { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; text-decoration: none;
+  position: relative; z-index: 2; }
+.index-name { font: 900 clamp(2.9rem, 8.6vw, 8.75rem)/0.92 var(--display); transition: color 160ms var(--ease-out); }
+.index-meta { color: var(--soft); font-weight: 500; }
+.index-list a:focus-visible .index-name { color: var(--accent); }
+@media (hover: hover) and (pointer: fine) {
+  .index-list:hover .index-name { color: #3a3a42; }
+  .index-list a:hover .index-name { color: var(--ink); }
+}
+.index-peek { position: absolute; left: 0; top: 0; width: clamp(260px, 26vw, 420px); aspect-ratio: 4 / 3; object-fit: cover; pointer-events: none;
+  z-index: 1; opacity: 0; transition: opacity 180ms var(--ease-out); }
+.index-peek.on { opacity: 1; }
+
+/* ---------- a night (shared) */
+.night { padding-block: clamp(80px, 10vw, 150px); }
+.night-date { font-weight: 700; font-size: clamp(1rem, 1.3vw, 1.1875rem); }
+.night-title { font: 900 var(--s-mega)/0.8 var(--display); letter-spacing: -0.01em; margin-block: 18px 32px; }
+.night-lede { font-size: clamp(1.125rem, 1.6vw, 1.4375rem); line-height: 1.45; max-width: 34rem; }
+.facts { display: grid; grid-template-columns: repeat(3, minmax(0, max-content)); gap: 20px clamp(24px, 4vw, 56px); margin-top: 36px; }
+.facts dt { font-size: var(--s-small); opacity: 0.75; }
+.facts dd { font: 700 clamp(1.25rem, 1.9vw, 1.625rem)/1.2 var(--text); }
+.night-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(40px, 6vw, 96px); align-items: center; }
+
+/* BBQ: flame field, its own reel in a phone */
+.night--bbq { background: var(--ground); color: var(--ink); }
+.night--bbq .night-title { font-size: clamp(7rem, 30vw, 26rem); }
+.bbq-media { position: relative; display: grid; place-items: center; min-height: 640px; }
+.phone { width: min(320px, 72vw); aspect-ratio: 9 / 16; position: relative; z-index: 2; }
+.phone video { width: 100%; height: 100%; object-fit: cover; border-radius: 14px; }
+.flyer--tilt { position: absolute; width: min(300px, 46%); right: 0; top: 4%; transform: rotate(7deg); z-index: 1; }
+
+/* TOPSIDE: all white, the name across the full width */
+.night--topside { background: var(--ground); color: var(--ink); border-top: 1px solid #1d1d22; }
+.night-title--full { font-size: clamp(5.5rem, 29.5vw, 31rem); line-height: 0.78; margin-bottom: clamp(24px, 3vw, 40px); }
+.topside-strip { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 8px; padding-inline: var(--gutter); max-width: 1680px; margin-inline: auto; }
+.topside-strip img { width: 100%; height: clamp(260px, 42vw, 640px); object-fit: cover; }
+.ts--b img { object-position: 60% 50%; }
+.night--topside .night-grid { margin-top: clamp(40px, 5vw, 72px); align-items: start; }
+
+/* Back to School Jam: ballpoint blue */
+.night--bts { background: var(--ground); color: var(--ink); border-top: 1px solid #1d1d22; }
+.bts-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.bts-head { grid-column: 1 / span 7; }
+.night--bts .night-title { font-size: clamp(4.5rem, 13vw, 13rem); }
+.note { margin-top: 20px; color: var(--soft); font-weight: 600; }
+.bts-video { grid-column: 9 / span 4; grid-row: 1 / span 2; }
+.bts-video video { width: 100%; aspect-ratio: 9 / 16; object-fit: cover; background: var(--surface); border-radius: 14px; }
+.bts-a { grid-column: 1 / span 4; grid-row: 2; margin-top: 40px; }
+.bts-b { grid-column: 5 / span 4; grid-row: 2; margin-top: 120px; }
+.bts-flyer { grid-column: 1 / span 3; grid-row: 3; margin-top: 40px; transform: rotate(-4deg); }
+.bts-c { grid-column: 5 / span 8; grid-row: 3; margin-top: 12px; }
+.bts-grid img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; }
+.bts-grid .bts-flyer img { aspect-ratio: auto; }
+
+/* Tricks or Treats: the fangs flyer's purple, orange and violet; the scrubber */
+.night--tot { background: var(--ground); color: var(--ink); border-top: 1px solid #1d1d22; }
+.tot-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(40px, 5vw, 80px); align-items: start; }
+.night--tot .night-title { font-size: clamp(4rem, 9.5vw, 9.5rem); line-height: 0.84; }
+.tot-flyer { width: min(260px, 60%); margin-top: 40px; transform: rotate(-3deg); }
+.scrub { position: sticky; top: 24px; }
+.scrub-title { font: 700 var(--s-h2)/1 var(--display); margin-bottom: 20px; }
+.scrub-frame { position: relative; aspect-ratio: 16 / 9; background: #0b0512; overflow: hidden; cursor: pointer; }
+.scrub-frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+.scrub-frame img.on { opacity: 1; }
+.scrub-read { display: flex; align-items: baseline; gap: 20px 32px; flex-wrap: wrap; margin-top: 20px; }
+.scrub-clock { font: 900 clamp(3.5rem, 7vw, 6.5rem)/0.9 var(--display); color: var(--ink); font-variant-numeric: tabular-nums; }
+.scrub-clock small { font-size: 0.42em; margin-left: 0.15em; }
+.scrub-what { font-size: clamp(1.125rem, 1.6vw, 1.375rem); font-weight: 500; }
+.scrub-label { display: block; margin-top: 24px; font-size: var(--s-small); color: var(--soft); }
+.scrub-range { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; margin: 6px 0 0; background: transparent; cursor: grab; }
+.scrub-range:active { cursor: grabbing; }
+.scrub-range::-webkit-slider-runnable-track { height: 8px; border-radius: 999px; background: #2a2a31; }
+.scrub-range::-moz-range-track { height: 8px; border-radius: 999px; background: #2a2a31; }
+.scrub-range::-webkit-slider-thumb { -webkit-appearance: none; width: 32px; height: 32px; margin-top: -12px; border-radius: 50%; background: var(--ink); border: 0; }
+.scrub-range::-moz-range-thumb { width: 32px; height: 32px; border-radius: 50%; background: var(--ink); border: 0; }
+
+/* ---------- how a Ghost night works: the ticket */
+.how { padding-block: var(--gap); }
+.how-title { font: 900 var(--s-h2)/1 var(--display); margin-bottom: 40px; }
+.ticket { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 8px; }
+.ticket > * { background: var(--accent); color: var(--on-accent); }
+.ticket-main { padding: clamp(28px, 3.5vw, 48px); display: flex; flex-direction: column; justify-content: space-between; gap: 40px; min-height: 340px;
+  -webkit-mask: radial-gradient(circle 18px at 100% 50%, #0000 98%, #000) ; mask: radial-gradient(circle 18px at 100% 50%, #0000 98%, #000); }
+.ticket-brand { font-weight: 700; }
+.ticket-name { font: 900 clamp(3rem, 6vw, 6rem)/0.86 var(--display); text-transform: uppercase; }
+.ticket-line { font-weight: 500; max-width: 22rem; }
+.ticket-stubs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; background: transparent; }
+.ticket-stubs li { background: var(--accent); padding: clamp(22px, 2.4vw, 32px); display: flex; flex-direction: column; gap: 14px; }
+.ticket-stubs strong { font: 900 clamp(1.75rem, 2.6vw, 2.5rem)/0.95 var(--display); text-transform: uppercase; }
+.ticket-stubs span { font-size: 1rem; line-height: 1.45; }
+
+/* ---------- close */
+.close { padding-bottom: var(--gap); }
+.close-logo { width: min(1400px, 100%); margin-inline: auto; }
+.close-copy { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px clamp(40px, 6vw, 96px); align-items: end; margin-top: 24px; }
+.close h2 { font: 900 var(--s-h2)/1 var(--display); }
+.close p { max-width: 32rem; }
+.close .actions { grid-column: 2; }
+
+.foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 24px; padding-block: 32px 40px; color: var(--soft); font-size: var(--s-small); }
+
+/* ---------- phone dock */
+.dock { display: none; }
+
+/* ---------- tablet and phone */
+@media (max-width: 1000px) {
+  .night-grid, .tot-grid, .close-copy { grid-template-columns: minmax(0, 1fr); }
+  .close .actions { grid-column: auto; }
+  .bbq-media { min-height: 0; padding-top: 24px; justify-items: center; }
+  .flyer--tilt { right: calc(50% - 330px); top: 14%; width: min(240px, 40%); }
+  .scrub { position: static; }
+  .ticket { grid-template-columns: minmax(0, 1fr); }
+  .ticket-main { min-height: 0; -webkit-mask: radial-gradient(circle 18px at 50% 100%, #0000 98%, #000); mask: radial-gradient(circle 18px at 50% 100%, #0000 98%, #000); }
+  .ticket-stubs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bts-head { grid-column: 1 / -1; }
+  .bts-grid { grid-auto-flow: row dense; }
+  .bts-video { grid-column: 1 / span 6; grid-row: span 2; margin-top: 32px; }
+  .bts-a { grid-column: 7 / span 6; grid-row: auto; margin-top: 32px; }
+  .bts-b { grid-column: 7 / span 6; grid-row: auto; margin-top: 12px; }
+  .bts-flyer { display: none; }
+  .bts-c { grid-column: 1 / -1; grid-row: auto; }
+}
+@media (max-width: 640px) {
+  .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .topside-strip { grid-template-columns: 1fr 1fr; }
+  .ts--a { grid-column: 1 / -1; }
+  .topside-strip img { height: auto; aspect-ratio: 4 / 3; }
+  .ticket-stubs { grid-template-columns: minmax(0, 1fr); }
+  .index-meta { font-size: 0.9375rem; }
+  .bts-video { grid-column: 1 / span 7; }
+  .bts-a { grid-column: 8 / span 5; margin-top: 32px; }
+  .bts-b { grid-column: 8 / span 5; }
+  .bts-a img, .bts-b img { aspect-ratio: 3 / 4; }
+  .phone { width: min(250px, 64vw); }
+  .flyer--tilt { right: 0; top: 34%; width: 38%; }
+  .foot { padding-bottom: 104px; }
+  .dock { display: flex; position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 20; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 10px 10px 10px 18px; border-radius: 999px; background: var(--surface); color: var(--ink);
+    transform: translateY(140%); transition: transform 240ms var(--ease-out); }
+  .dock.on { transform: none; }
+  .dock p { display: flex; flex-direction: column; line-height: 1.25; font-size: 0.9375rem; }
+  .dock span { color: var(--soft); font-size: var(--s-small); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dock, .index-peek, .btn { transition: none; }
+}
+
+/* How you get in: a plain numbered list (it really is a sequence), no orange boxes */
+.steps { counter-reset: s; display: grid; gap: 18px; max-width: 46rem; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); align-items: baseline; font-size: clamp(1.0625rem, 1.4vw, 1.25rem); }
+.steps li::before { content: counter(s); font: 900 2.4rem/1 var(--display); color: var(--soft); }
+
+
+/* the formal events in Bodoni: TOPSIDE (Windsor's first rooftop party) and the BBQ launch */
+.index-name--luxe, .night--topside .night-title, .night--bbq .night-title {
+  font-family: var(--luxe); font-weight: 700; text-transform: uppercase; letter-spacing: 0;
+}
+.night--topside .night-date, .night--bbq .night-date { font-family: var(--luxe); font-style: italic; font-weight: 500; font-size: clamp(1.125rem, 1.6vw, 1.375rem); }
+.night--topside .night-title--full { font-size: clamp(2.9rem, 12.6vw, 13rem); line-height: .9; white-space: nowrap; }   /* Bodoni runs much wider than the gothic: fit the full name */
+
+/* ---------- the scrubber, through a camcorder viewfinder (Nov 5) */
+.scrub-stage { position: relative; overflow: hidden; border-radius: 4px; }
+.scrub-frame { cursor: pointer; }
+.vf { position: absolute; inset: 0; pointer-events: none; font: 400 clamp(18px, 2vw, 28px)/1 "VT323", ui-monospace, monospace;
+  color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .7); letter-spacing: .04em; }
+.vf-c { position: absolute; width: 7%; aspect-ratio: 1; border: 2px solid rgba(255, 255, 255, .85); }
+.vf-tl { top: 5%; left: 4%; border-right: 0; border-bottom: 0; }
+.vf-tr { top: 5%; right: 4%; border-left: 0; border-bottom: 0; }
+.vf-bl { bottom: 5%; left: 4%; border-right: 0; border-top: 0; }
+.vf-br { bottom: 5%; right: 4%; border-left: 0; border-top: 0; }
+.vf-rec { position: absolute; top: 8%; left: 7%; display: flex; align-items: center; gap: .35em; }
+.vf-rec b { width: .55em; height: .55em; border-radius: 50%; background: #ff2d3f; animation: rec 1s steps(2, jump-none) infinite; }
+@keyframes rec { 50% { opacity: 0; } }
+.vf-count { position: absolute; top: 8%; right: 7%; }
+.vf-stamp { position: absolute; bottom: 8%; right: 7%; white-space: pre; }
+.vf-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+
+.scrub-read { align-items: center; }
+.scrub-clock .digits { display: inline-flex; }
+.scrub-clock .digits span { display: inline-block; }
+.scrub-play { margin-left: auto; }
+.scrub-play[aria-pressed="true"] { background: var(--ink); color: var(--ground); }
+
+.scrub-rail { position: relative; margin-top: 10px; height: 44px; }
+.scrub-track { position: absolute; left: 0; right: 0; top: 18px; height: 8px; border-radius: 999px; background: #2a2a31; }
+.scrub-fill { position: absolute; inset: 0; border-radius: inherit; background: var(--ink); transform-origin: left; transform: scaleX(0); }
+.scrub-ticks i { position: absolute; top: -6px; width: 2px; height: 20px; margin-left: -1px; background: #6d6d78; border-radius: 1px; }
+.scrub-rail .scrub-range { position: absolute; inset: 0; margin: 0; height: 44px; }
+.scrub-rail .scrub-range::-webkit-slider-runnable-track { background: transparent; }
+.scrub-rail .scrub-range::-moz-range-track { background: transparent; }
+.scrub-rail .scrub-range::-webkit-slider-thumb { box-shadow: 0 0 0 6px rgba(255, 255, 255, .16); }
+.scrub-hours { position: relative; height: 22px; margin-top: 2px; color: var(--soft); font-size: var(--s-small); }
+.scrub-hours span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.scrub-hours span:first-child { transform: none; }
+.scrub-hours span:last-child { transform: translateX(-100%); }
+@media (prefers-reduced-motion: reduce) { .vf-rec b { animation: none; } }
+.btn[hidden] { display: none; }
+
+/* Topside: the description sits under the title, above the photos */
+.topside-lede { max-width: 40rem; margin-top: clamp(16px, 2vw, 28px); margin-bottom: clamp(24px, 3.5vw, 48px); }

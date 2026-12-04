@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Ghost Staff app · Ghost Entertainment</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#050506">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders:opsz,wght@10..72,600..900&family=Instrument+Sans:wght@400;500;600;700&display=swap">
+  <script>document.documentElement.classList.add('js')</script>
+  <link rel="manifest" href="/app/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/app/apple-touch-icon.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/app/launch-1179x2556.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/app/launch-1290x2796.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/app/launch-1206x2622.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/app/launch-1320x2868.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/app/launch-1170x2532.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/app/launch-1284x2778.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/app/launch-828x1792.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/app/launch-750x1334.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/app/launch-1125x2436.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Ghost Staff">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <script src="/app/app.js?v=3"></script>
+  <link rel="stylesheet" href="/styles.css?v=rev11">
+  <style>
+    .staff-install { max-width: 520px; margin: 0 auto; padding: 48px 0 96px; }
+    .staff-hero { display: flex; gap: 18px; align-items: center; }
+    .staff-hero img { width: 88px; height: 88px; border-radius: 22px; border: 1px solid var(--line); flex: none; }
+    .staff-hero p { margin: 6px 0 0; }
+    .staff-steps { margin: 32px 0 0; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 12px; }
+    .staff-steps li { counter-increment: s; display: grid; grid-template-columns: 36px 1fr; gap: 12px; align-items: start;
+      padding: 16px; border: 1px solid var(--line); border-radius: var(--r); }
+    .staff-steps li::before { content: counter(s); width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
+      background: var(--surface-2); font-weight: 700; }
+    .staff-steps b { color: var(--text); }
+    .staff-glyph { display: inline-block; width: 20px; height: 20px; vertical-align: -4px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .staff-other { margin-top: 28px; }
+    .staff-other summary { cursor: pointer; color: var(--muted); }
+    .staff-check { margin-top: 40px; }
+    .staff-check ul { margin: 12px 0 0; padding-left: 20px; display: grid; gap: 8px; color: var(--muted); }
+    [data-os] { display: none; }
+    .os-ios [data-os="ios"], .os-android [data-os="android"], .os-other [data-os="other"] { display: block; }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell">
+      <a class="brand" href="/" aria-label="Ghost Entertainment home"><img src="/assets/logo-alpha.webp" alt="Ghost Entertainment" width="112" height="30"></a>
+      <nav class="nav admin-nav" aria-label="Staff"><a class="btn btn--ghost btn--sm" href="/door">Open in the browser</a></nav>
+    </div>
+  </header>
+
+  <main id="main" class="shell staff-install">
+    <div class="staff-hero">
+      <img src="/app/icon-512.png" alt="" width="88" height="88">
+      <div>
+        <h1 class="h2">Ghost Staff</h1>
+        <p class="muted">Door check-in, Square payments, revenue and promo codes. One tap from your home screen, full screen, and you stay signed in.</p>
+      </div>
+    </div>
+
+    <section data-os="ios" aria-label="Install on iPhone">
+      <ol class="staff-steps">
+        <li><span>Open this page in <b>Safari</b> (not Instagram or Chrome): <b>ghostentertainment.ca/staff</b></span></li>
+        <li><span>Tap <b>Share</b> <svg class="staff-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg> at the bottom of the screen.</span></li>
+        <li><span>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</span></li>
+        <li><span>Open <b>Ghost Staff</b> from your home screen. Enter your name and the door password once.</span></li>
+      </ol>
+    </section>
+
+    <section data-os="android" aria-label="Install on Android">
+      <ol class="staff-steps">
+        <li><span>Open this page in <b>Chrome</b>.</span></li>
+        <li><span><button class="btn btn--primary" type="button" id="install" hidden>Install Ghost Staff</button>
+          <span id="install-manual">Tap the <b>⋮</b> menu, then <b>Install app</b> (or <b>Add to Home screen</b>).</span></span></li>
+        <li><span>Open <b>Ghost Staff</b> from your home screen. Enter your name and the door password once.</span></li>
+      </ol>
+    </section>
+
+    <section data-os="other" aria-label="Install">
+      <ol class="staff-steps">
+        <li><span>Open <b>ghostentertainment.ca/staff</b> on the phone you use at the door.</span></li>
+        <li><span>iPhone: Safari → <b>Share</b> → <b>Add to Home Screen</b>. Android: Chrome → <b>⋮</b> → <b>Install app</b>.</span></li>
+      </ol>
+    </section>
+
+    <details class="staff-other">
+      <summary>Other phone?</summary>
+      <p class="muted">iPhone: Safari → Share → Add to Home Screen. Android: Chrome → ⋮ → Install app. On a laptop, just use <a href="/door">ghostentertainment.ca/door</a>.</p>
+    </details>
+
+    <section class="staff-check" aria-labelledby="check-h">
+      <h2 class="h3" id="check-h">Before doors open</h2>
+      <ul>
+        <li>Install <b>Square Point of Sale</b>, sign in, and turn on <b>Tap to Pay on iPhone</b> in its settings.</li>
+        <li>Phone charged, brightness up. The app keeps the screen awake while you scan.</li>
+        <li>Lock the app when you hand the phone to someone else: <b>Lock</b> in the bottom bar.</li>
+      </ul>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      var ua = navigator.userAgent, root = document.documentElement;
+      var ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      root.classList.add(ios ? 'os-ios' : /Android/.test(ua) ? 'os-android' : 'os-other');
+      if (root.classList.contains('is-app')) location.replace('/door');
+      var deferred = null;
+      addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault(); deferred = e;
+        document.getElementById('install').hidden = false;
+        document.getElementById('install-manual').hidden = true;
+      });
+      document.getElementById('install').addEventListener('click', function () {
+        if (!deferred) return;
+        deferred.prompt();
+        deferred.userChoice.finally(function () { deferred = null; });
+      });
+    })();
+  </script>
+</body>
+</html>

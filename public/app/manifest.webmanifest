@@ -1,0 +1,21 @@
+{
+  "name": "Ghost Staff",
+  "short_name": "Ghost Staff",
+  "description": "Ghost Entertainment door check-in, revenue and promo codes for staff.",
+  "id": "/door?app=ghost-staff",
+  "start_url": "/door?app=ghost-staff",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#050506",
+  "theme_color": "#050506",
+  "icons": [
+    { "src": "/app/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/app/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/app/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Door", "url": "/door?app=ghost-staff", "icons": [{ "src": "/app/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Revenue", "url": "/revenue?app=ghost-staff", "icons": [{ "src": "/app/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

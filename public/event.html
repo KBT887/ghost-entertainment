@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Tickets · Ghost Entertainment</title>
+  <meta name="description" content="Get tickets for Ghost Entertainment events in Windsor, ON.">
+  <meta name="theme-color" content="#0b0a09">
+  <!-- Link previews (iMessage, WhatsApp, Instagram DMs) don't run JS, so these are static for the one live event. -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Ghost Entertainment">
+  <meta property="og:title" content="Tricks or Treats · Sat Oct 31 · 3735 King St, Windsor">
+  <meta property="og:description" content="Halloween night, 11PM till late. Sold out. Thank you, Windsor. $250 best costume contest on Instagram.">
+  <meta property="og:url" content="https://ghostentertainment.ca/events/tricks-or-treats">
+  <meta property="og:image" content="https://ghostentertainment.ca/media/og-tricks-or-treats.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Tricks or Treats flyer with the date, new address 3735 King St, and prices">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders:opsz,wght@10..72,800..900&family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..700&family=Instrument+Sans:wght@400;500;600;700&display=swap">
+  <script>document.documentElement.classList.add('js')</script>
+  <link rel="stylesheet" href="/styles.css?v=rev11">
+  <link rel="stylesheet" href="/shop.css?v=13">
+</head>
+<body class="shop">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="shell">
+      <a class="brand" href="/" aria-label="Ghost Entertainment home"><img src="/assets/logo-alpha.webp" alt="Ghost Entertainment" width="112" height="30"></a>
+      <nav class="nav" aria-label="Main">
+        <a href="/#close-title">Events</a>
+        <a href="/#nights">Past nights</a>
+        <a class="nav-ig" href="https://www.instagram.com/ghost_.entertainment" target="_blank" rel="noopener" aria-label="Instagram, @ghost_.entertainment (opens in a new tab)"><span data-icon="instagram"></span><span class="nav-ig-text">Instagram</span></a>
+        <a class="btn btn--primary btn--sm nav-cta" href="#tickets">Tickets</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="shell event-layout">
+      <div class="event-head" id="details-head" aria-busy="true">
+        <div class="skeleton" style="height:96px;width:80%"></div>
+        <div class="skeleton" style="height:22px;width:40%;margin-top:18px"></div>
+        <div class="skeleton" style="height:80px;width:90%;margin-top:28px"></div>
+      </div>
+
+      <figure class="event-flyer skeleton" id="event-flyer"></figure>
+
+      <div class="event-body" id="details-body"></div>
+
+      <aside id="tickets" aria-labelledby="tickets-title">
+        <div class="tickets">
+          <header>
+            <h2 id="tickets-title">Tickets</h2>
+            <p>Plus a $1.32 service fee per ticket.</p>
+          </header>
+          <div id="tier-list" role="group" aria-label="Ticket types">
+            <div class="tier"><div class="skeleton" style="height:56px;width:100%"></div></div>
+          </div>
+          <footer>
+            <fieldset class="buyer" id="buyer" hidden>
+              <legend>Your details</legend>
+              <div class="field">
+                <label for="buyer-name">Full name</label>
+                <input class="input" id="buyer-name" name="name" autocomplete="name" autocapitalize="words" enterkeyhint="next" maxlength="80" required>
+              </div>
+              <div class="field">
+                <label for="buyer-email">Email</label>
+                <input class="input" id="buyer-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="done" maxlength="254" required>
+              </div>
+              <p class="buyer-note">Your tickets and receipt go here.</p>
+            </fieldset>
+            <label class="ladies-check" id="ladies-check" hidden>
+              <input type="checkbox" id="ladies-ok">
+              <span><b>TREATS is a ladies' ticket.</b> It's checked at the door. Guys holding one pay the difference to the guys' price to get in.</span>
+            </label>
+            <div id="form-error" class="form-error" role="alert" hidden></div>
+            <div class="promo" id="promo">
+              <button class="promo-toggle" id="promo-toggle" type="button" aria-expanded="false" aria-controls="promo-form">Have a promo code?</button>
+              <form class="promo-form" id="promo-form" hidden>
+                <label class="visually-hidden" for="promo-code">Promo code</label>
+                <input class="input input--code" id="promo-code" placeholder="Promo code" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" maxlength="24">
+                <button class="btn btn--ghost" id="promo-apply" type="submit">Apply</button>
+              </form>
+              <div class="promo-applied" id="promo-applied" hidden>
+                <span><b id="promo-name"></b><span id="promo-label"></span></span>
+                <button class="promo-remove" id="promo-remove" type="button">Remove</button>
+              </div>
+              <p class="promo-msg" id="promo-msg" role="status" hidden></p>
+            </div>
+            <div class="discount" id="discount-line" hidden><span>Discount</span><strong id="discount">−$0</strong></div>
+            <div class="total"><span id="total-label">Total</span><strong id="total" aria-live="polite">$0</strong></div>
+            <button class="btn btn--primary btn--block" id="checkout" type="button" disabled>Select tickets</button>
+            <p class="fine">Pay with card, Apple Pay or Google Pay.</p>
+          </footer>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <div class="mobile-bar" id="mobile-bar" aria-hidden="true">
+    <div><span id="mb-label">Tickets from</span><strong id="mb-total">$0</strong></div>
+    <button class="btn btn--primary" id="mb-btn" type="button" tabindex="-1">Get tickets</button>
+  </div>
+
+  <footer class="site-footer">
+    <div class="shell">
+      <img src="/assets/logo-alpha.webp" alt="Ghost Entertainment" width="82" height="22">
+      <div class="footer-links">
+        <a href="https://www.instagram.com/ghost_.entertainment" target="_blank" rel="noopener"><span data-icon="instagram"></span>@ghost_.entertainment</a>
+        <a href="mailto:ghostsentertain@gmail.com"><span data-icon="mail"></span>ghostsentertain@gmail.com</a>
+      </div>
+      <span>© <span data-year>2026</span> Ghost Entertainment · Windsor, ON</span>
+    </div>
+  </footer>
+
+  <script type="module" src="/js/event.js?v=band2"></script>
+</body>
+</html>

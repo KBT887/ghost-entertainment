@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Promo codes · Ghost Entertainment</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#050506">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders:opsz,wght@10..72,600..900&family=Instrument+Sans:wght@400;500;600;700&display=swap">
+  <script>document.documentElement.classList.add('js')</script>
+  <link rel="manifest" href="/app/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/app/apple-touch-icon.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/app/launch-1179x2556.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/app/launch-1290x2796.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/app/launch-1206x2622.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/app/launch-1320x2868.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/app/launch-1170x2532.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/app/launch-1284x2778.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/app/launch-828x1792.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/app/launch-750x1334.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/app/launch-1125x2436.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Ghost Staff">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <script src="/app/app.js?v=4"></script>
+  <link rel="stylesheet" href="/styles.css?v=rev11">
+  <link rel="stylesheet" href="/app/staff.css?v=10">
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell">
+      <a class="brand" href="/" aria-label="Ghost Entertainment home"><img src="/assets/logo-alpha.webp" alt="Ghost Entertainment" width="112" height="30"></a>
+      <nav class="nav admin-nav" aria-label="Staff">
+        <a class="btn btn--ghost btn--sm" href="/door">Door</a>
+        <a class="btn btn--ghost btn--sm" href="/revenue" aria-current="page">Admin</a>
+        <button class="btn btn--ghost btn--sm" id="lock" type="button" hidden>Lock</button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="shell door">
+    <nav class="admin-tabs" aria-label="Admin">
+      <a href="/revenue">Revenue</a>
+      <a href="/admin" aria-current="page">Promos</a>
+      <a href="/access">Door access</a>
+    </nav>
+    <section id="login" aria-labelledby="login-h" style="max-width:420px;margin:12vh auto 0">
+      <h1 class="h2" id="login-h">Promo codes</h1>
+      <form id="login-form" class="field" style="margin-top:28px">
+        <label for="pw">Owner password</label>
+        <input class="input" id="pw" type="password" autocomplete="current-password" required>
+        <div id="login-err" class="form-error" role="alert" hidden style="margin:6px 0 0"></div>
+        <button class="btn btn--primary" type="submit" style="margin-top:8px">Unlock</button>
+      </form>
+    </section>
+
+    <section id="app" hidden>
+      <h1 class="h2">Promo codes</h1>
+      <p class="muted" id="ev-name" style="margin:10px 0 0"></p>
+      <div id="cap-slot"></div>
+
+      <div class="door-grid">
+        <form class="panel promo-admin" id="promo-form" novalidate>
+          <h2 id="form-title">New code</h2>
+          <div class="field">
+            <label for="p-code">Code</label>
+            <div class="row">
+              <input class="input input--code" id="p-code" required maxlength="24" placeholder="GHOST20" autocomplete="off" autocapitalize="characters" spellcheck="false">
+              <button class="btn btn--ghost" type="button" id="p-gen">Make one</button>
+            </div>
+          </div>
+
+          <fieldset class="field seg-field">
+            <legend>Discount</legend>
+            <div class="seg" role="radiogroup">
+              <label><input type="radio" name="kind" value="percent" checked><span>% off</span></label>
+              <label><input type="radio" name="kind" value="amount"><span>$ off</span></label>
+            </div>
+            <div class="row">
+              <input class="input" id="p-value" type="number" inputmode="decimal" min="1" step="1" required placeholder="20">
+              <span class="unit" id="p-unit">% off each ticket</span>
+            </div>
+          </fieldset>
+
+          <fieldset class="field">
+            <legend>Works on</legend>
+            <div class="checks-row" id="p-tiers"></div>
+            <small class="muted">Leave all unticked for every ticket type.</small>
+          </fieldset>
+
+          <div class="field">
+            <label for="p-max">Max tickets <span class="muted">(optional)</span></label>
+            <input class="input" id="p-max" type="number" inputmode="numeric" min="1" step="1" placeholder="No limit">
+          </div>
+
+          <div class="field">
+            <label for="p-ends">Stops working <span class="muted">(optional)</span></label>
+            <input class="input" id="p-ends" type="datetime-local">
+          </div>
+
+          <div class="field">
+            <label for="p-note">Who is it for? <span class="muted">(optional, only you see this)</span></label>
+            <input class="input" id="p-note" maxlength="120" placeholder="e.g. @promoter's story">
+          </div>
+
+          <div id="p-err" class="form-error" role="alert" hidden></div>
+          <div class="row" style="margin-top:6px">
+            <button class="btn btn--primary" type="submit" id="p-save">Create code</button>
+            <button class="btn btn--ghost" type="button" id="p-cancel" hidden>Cancel edit</button>
+          </div>
+        </form>
+
+        <div class="panel">
+          <h2>Your codes</h2>
+          <div id="codes" aria-live="polite"><p class="muted">Loading…</p></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="/js/admin.js?v=3"></script>
+  <script src="/app/staff.js?v=4" defer></script>
+</body>
+</html>

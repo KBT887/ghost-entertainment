@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Revenue · Ghost Entertainment</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#050506">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders:opsz,wght@10..72,600..900&family=Instrument+Sans:wght@400;500;600;700&display=swap">
+  <script>document.documentElement.classList.add('js')</script>
+  <link rel="manifest" href="/app/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/app/apple-touch-icon.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/app/launch-1179x2556.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/app/launch-1290x2796.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/app/launch-1206x2622.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/app/launch-1320x2868.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/app/launch-1170x2532.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/app/launch-1284x2778.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/app/launch-828x1792.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/app/launch-750x1334.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/app/launch-1125x2436.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Ghost Staff">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <script src="/app/app.js?v=4"></script>
+  <link rel="stylesheet" href="/styles.css?v=rev11">
+  <link rel="stylesheet" href="/app/staff.css?v=10">
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell">
+      <a class="brand" href="/" aria-label="Ghost Entertainment home"><img src="/assets/logo-alpha.webp" alt="Ghost Entertainment" width="112" height="30"></a>
+      <nav class="nav admin-nav" aria-label="Staff">
+        <a class="btn btn--ghost btn--sm" href="/door">Door</a>
+        <a class="btn btn--ghost btn--sm" href="/revenue" aria-current="page">Admin</a>
+        <button class="btn btn--ghost btn--sm" id="lock" type="button" hidden>Lock</button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="shell door">
+    <nav class="admin-tabs" aria-label="Admin">
+      <a href="/revenue" aria-current="page">Revenue</a>
+      <a href="/admin">Promos</a>
+      <a href="/access">Door access</a>
+    </nav>
+    <section id="login" aria-labelledby="login-h" style="max-width:420px;margin:12vh auto 0">
+      <h1 class="h2" id="login-h">Revenue</h1>
+      <form id="login-form" class="field" style="margin-top:28px">
+        <label for="pw">Owner password</label>
+        <input class="input" id="pw" type="password" autocomplete="current-password" required>
+        <div id="login-err" class="form-error" role="alert" hidden style="margin:6px 0 0"></div>
+        <button class="btn btn--primary" type="submit" style="margin-top:8px">Unlock</button>
+      </form>
+    </section>
+
+    <section id="app" hidden>
+      <h1 class="h2">Revenue</h1>
+      <p class="muted" id="ev-name" style="margin:10px 0 0"></p>
+
+      <div class="rev-hero panel">
+        <div>
+          <small>Total ticket revenue</small>
+          <b id="r-total">$0</b>
+          <p class="muted" id="r-sub"></p>
+        </div>
+        <dl class="rev-facts">
+          <div><dt>Tickets</dt><dd id="r-tickets">0</dd></div>
+          <div><dt>Checked in</dt><dd id="r-in">0</dd></div>
+          <div><dt>Average ticket</dt><dd id="r-avg">$0</dd></div>
+          <div><dt>Complimentary</dt><dd id="r-comp">0</dd></div>
+        </dl>
+      </div>
+
+      <div class="report-bar">
+        <button class="btn btn--primary btn--sm" id="rep-copy" type="button">Copy end-of-night report</button>
+        <button class="btn btn--ghost btn--sm" id="rep-print" type="button">Save as PDF</button>
+        <button class="btn btn--ghost btn--sm" id="rep-fresh" type="button">Refresh Stripe and Square</button>
+        <span class="muted" id="rep-msg" role="status"></span>
+      </div>
+
+      <!-- PROFIT: what you actually made -->
+      <div class="panel ins-panel" id="ins-profit">
+        <h2>Profit</h2>
+        <div class="profit-grid">
+          <div class="profit-hero"><small>What you made</small><b id="p-profit">…</b><p class="muted" id="p-profit-sub"></p></div>
+          <ul class="profit-lines" id="p-lines"></ul>
+        </div>
+        <div class="profit-split">
+          <div>
+            <h3>Costs for this party</h3>
+            <p class="muted">Type what you spent: venue, DJs, security, the prize, flyers, ads. Saved for this event.</p>
+            <div id="costs-list"></div>
+            <div class="row cost-add">
+              <input class="input" id="cost-label" placeholder="Venue, DJ, security…" maxlength="60">
+              <input class="input" id="cost-amount" placeholder="$" inputmode="decimal" style="max-width:120px">
+              <button class="btn btn--ghost" id="cost-add" type="button">Add</button>
+            </div>
+
+            <h3 class="cash-h">Cash at the door</h3>
+            <p class="muted">Cash taken at the door that didn't go through Square or the website: walk-ins, guys paying the difference, Last Call. Count the box and type it in.</p>
+            <div id="cash-list"></div>
+            <div class="row cost-add">
+              <input class="input" id="cash-label" placeholder="Walk-ins, upgrades, end of night count…" maxlength="60">
+              <input class="input" id="cash-amount" placeholder="$" inputmode="decimal" style="max-width:120px">
+              <button class="btn btn--ghost" id="cash-add" type="button">Add</button>
+            </div>
+          </div>
+          <div>
+            <h3>Stripe payouts</h3>
+            <div id="p-payouts"><p class="muted">Loading…</p></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SALES OVER TIME -->
+      <div class="panel ins-panel">
+        <h2>Sales over time</h2>
+        <p class="muted">Website tickets sold each day. Pin your posts and flyer drops to see which ones sold tickets.</p>
+        <div id="sales-chart" class="chart"></div>
+        <ul class="marks" id="sales-marks"></ul>
+        <div class="row cost-add">
+          <input class="input" id="mark-day" type="date" style="max-width:180px">
+          <input class="input" id="mark-label" placeholder="What happened: reel posted, flyer drop…" maxlength="60">
+          <button class="btn btn--ghost" id="mark-add" type="button">Pin</button>
+        </div>
+      </div>
+
+      <!-- THE DOOR NIGHT -->
+      <div class="panel ins-panel">
+        <h2>The door night</h2>
+        <dl class="ins-facts" id="door-facts"></dl>
+        <div id="door-chart" class="chart"></div>
+        <div class="door-grid door-grid--tight">
+          <div><h3>Scans by staff</h3><ul class="staff-counts" id="door-staff"></ul></div>
+          <div><h3>Door money</h3><ul class="profit-lines" id="door-money"></ul></div>
+        </div>
+      </div>
+
+      <!-- SQUARE AT THE DOOR -->
+      <div class="panel ins-panel" id="ins-square">
+        <h2>Square at the door</h2>
+        <p class="muted" id="sq-sub">Card and cash sales rung up on Square during the night.</p>
+        <div id="sq-body"></div>
+      </div>
+
+      <!-- BUYERS -->
+      <div class="panel ins-panel">
+        <h2>Your buyers</h2>
+        <dl class="ins-facts" id="buy-facts"></dl>
+        <div id="buy-tiers"></div>
+        <h3>Biggest buyers</h3>
+        <ul class="staff-counts" id="buy-top"></ul>
+      </div>
+
+      <div class="door-grid">
+        <div class="panel ins-panel"><h2>Promo codes</h2><div id="promo-table"></div></div>
+        <div class="panel ins-panel"><h2>Party vs party</h2><div id="compare-table"></div></div>
+      </div>
+
+      <div id="cap-slot"></div>
+
+      <div class="door-grid">
+        <div class="panel">
+          <h2>Where it came from</h2>
+          <div id="r-channels"></div>
+          <p class="muted rev-note">Ticket prices after promo discounts. Eventbrite counts the ticket price (buyers paid its fees). Service fees, Stripe fees and payouts are not included.</p>
+        </div>
+        <div class="panel">
+          <h2>By ticket</h2>
+          <table class="table">
+            <thead><tr><th>Ticket</th><th>Sold</th><th>Revenue</th></tr></thead>
+            <tbody id="r-tiers"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:24px">
+        <div class="rev-orders-head">
+          <h2>Latest website orders</h2>
+          <button class="btn btn--ghost btn--sm" id="csv" type="button">Download buyers (CSV)</button>
+        </div>
+        <div id="r-orders"><p class="muted">Loading…</p></div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="/js/revenue.js?v=2"></script>
+  <script type="module" src="/js/insights.js?v=6"></script>
+  <script src="/app/staff.js?v=4" defer></script>
+</body>
+</html>

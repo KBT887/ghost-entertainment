@@ -1,0 +1,329 @@
+/* Ghost Staff app: "Liquid Glass" redesign (Nov 12), after iOS 26 and @dailyflutterui's reels.
+   Frosted glass panels over a slow moving glow in Ghost's own colours, large iOS titles, a floating glass tab bar
+   with a sliding bubble, bottom sheets, and motion on every change (enter, press, count, sheet).
+   Loaded after /styles.css on the staff pages (door, revenue, admin, access). */
+
+:root {
+  --glass: rgba(255, 255, 255, .075);
+  --glass-strong: rgba(255, 255, 255, .13);
+  --glass-edge: rgba(255, 255, 255, .16);
+  --glass-hi: rgba(255, 255, 255, .34);
+  --glass-blur: blur(26px) saturate(185%);
+  --spring: cubic-bezier(.34, 1.56, .64, 1);   /* a little overshoot, like iOS springs */
+  --out: cubic-bezier(.23, 1, .32, 1);
+}
+
+/* ---------- the backdrop: a slow glow behind the glass (orange + violet, Ghost's flyer colours) ---------- */
+body.staff { background: #050506; }
+body.staff::before, body.staff::after {
+  content: ""; position: fixed; z-index: -1; width: 70vmax; height: 70vmax; border-radius: 50%; filter: blur(80px); opacity: .55;
+  pointer-events: none; will-change: transform;
+}
+body.staff::before { background: radial-gradient(circle, #ff7a1a 0%, rgba(255,122,26,0) 65%); top: -30vmax; left: -25vmax; animation: drift-a 30s ease-in-out infinite alternate; }
+body.staff::after  { background: radial-gradient(circle, #8b4dff 0%, rgba(139,77,255,0) 65%); bottom: -35vmax; right: -30vmax; animation: drift-b 36s ease-in-out infinite alternate; }
+@keyframes drift-a { to { transform: translate(18vmax, 22vmax) scale(1.15); } }
+@keyframes drift-b { to { transform: translate(-20vmax, -18vmax) scale(1.1); } }
+
+/* ---------- the glass material ---------- */
+.glass {
+  position: relative; background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-edge); border-radius: 26px;
+  box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 -1px 0 rgba(255,255,255,.04), 0 18px 40px -18px rgba(0,0,0,.7);
+}
+.glass::before {   /* the light catching the top edge */
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(160deg, rgba(255,255,255,.14) 0%, rgba(255,255,255,0) 38%);
+}
+
+/* ---------- header: transparent over the glow, glass round buttons ---------- */
+body.staff .site-header { background: transparent; border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
+body.staff .site-header .brand { display: inline-flex; align-items: center; min-height: 44px; }
+body.staff #lock, body.staff .admin-nav .btn--sm {
+  min-height: 44px; min-width: 44px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-edge);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: inset 0 1px 0 var(--glass-hi); color: var(--text);
+}
+
+/* large iOS title */
+.lg-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 2px 0 14px; }
+.lg-title h1 { font: 700 40px/1.05 var(--font-sans); letter-spacing: -.02em; margin: 0; text-transform: none; }
+.lg-chip { margin: 0; max-width: 60%; padding: 8px 12px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-edge);
+  font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lg-chip:empty { display: none; }
+
+/* ---------- Door ---------- */
+main.door { padding-top: 4px; padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
+.dk { padding-bottom: 8px; }
+
+.dk-count { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; padding: 20px 20px 16px; }
+.dk-count-label { display: block; font-size: 14px; font-weight: 600; color: var(--muted); }
+.dk-num { display: block; font: 900 clamp(84px, 26vw, 132px)/.86 var(--font-display); color: var(--good); font-variant-numeric: tabular-nums;
+  letter-spacing: -.01em; margin-top: 6px; transform-origin: left bottom; text-shadow: 0 0 40px rgba(52,211,153,.35); }
+.dk-num.is-bump { animation: bump 340ms var(--out); }
+/* squash on impact, stretch up, settle (squash & stretch + follow-through) */
+@keyframes bump { 0% { transform: scale(1, 1); } 22% { transform: scale(1.12, .86); } 55% { transform: scale(.96, 1.08); } 80% { transform: scale(1.02, .98); } 100% { transform: scale(1, 1); } }
+.dk-sub { margin: 8px 0 0; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.dk-cap { grid-column: 1 / -1; margin: 8px 0 0; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.08); color: var(--muted); font-size: 14px; }
+.dk-cap b { color: var(--text); font-variant-numeric: tabular-nums; }
+
+.dk-ring { position: relative; width: 104px; height: 104px; }
+.dk-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.dk-ring circle { fill: none; stroke-width: 10; stroke-linecap: round; }
+.dk-ring-track { stroke: rgba(255,255,255,.1); }
+.dk-ring-fill { stroke: var(--accent); stroke-dasharray: 314.16; stroke-dashoffset: 314.16; transition: none; filter: drop-shadow(0 0 6px rgba(255,122,26,.6)); }
+.dk-ring.is-live .dk-ring-fill { transition: stroke-dashoffset 700ms var(--out); }
+.dk-ring-text { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; line-height: 1; }
+.dk-ring-text b { font: 900 30px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.dk-ring-text span { font-size: 12px; color: var(--muted); margin-top: 3px; }
+
+/* "+1" bubble that floats up when a walk-in is added */
+.dk-pop { position: absolute; left: 22px; top: 40px; font: 900 34px/1 var(--font-display); color: var(--good); pointer-events: none;
+  animation: float-up 900ms var(--out) forwards; }
+.dk-pop.is-minus { color: var(--muted); }
+/* drifts up along a curve (arcs), not a straight line */
+@keyframes float-up { 0% { opacity: 0; transform: translate(0, 10px) scale(.8); } 20% { opacity: 1; transform: translate(4px, -6px) scale(1); } 60% { opacity: 1; transform: translate(14px, -30px) scale(1.05); } 100% { opacity: 0; transform: translate(26px, -46px) scale(1.1); } }
+
+/* the main job: an orange liquid button with a light that sweeps across it */
+.dk-scan { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 78px;
+  margin-top: 14px; border: 0; border-radius: 26px; color: #120700; font: 700 21px/1 var(--font-sans); cursor: pointer;
+  background: linear-gradient(180deg, #ff9a4d 0%, #ff7a1a 55%, #f0650a 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -2px 0 rgba(0,0,0,.12), 0 14px 34px -10px rgba(255,122,26,.75);
+  transition: transform 300ms var(--spring), box-shadow 200ms; }
+.dk-scan::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 40%; transform: translateX(-150%);
+  background: linear-gradient(100deg, rgba(255,255,255,0), rgba(255,255,255,.45), rgba(255,255,255,0)); animation: sweep 1.4s var(--out) 600ms 2; }
+/* twice when the app opens, then still: the most-used button shouldn't keep asking for attention (frequency of use) */
+@keyframes sweep { from { transform: translateX(-150%); } to { transform: translateX(350%); } }
+.dk-scan-icon { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: rgba(0,0,0,.12); }
+.dk-scan svg { width: 24px; height: 24px; }
+.dk-scan:active { transition-duration: 90ms; transform: scale(.97); box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 6px 18px -8px rgba(255,122,26,.7); }
+
+.dk-walk { display: grid; grid-template-columns: 1.25fr 1fr .85fr; gap: 10px; margin-top: 12px; }
+.dk-tile { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; min-height: 80px; padding: 12px 14px;
+  border-radius: 22px; color: var(--text); text-align: left; cursor: pointer; transition: transform 300ms var(--spring), background-color 200ms; overflow: hidden; }
+.dk-tile b { font: 900 32px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.dk-tile span { font-size: 14px; color: var(--muted); white-space: nowrap; }
+.dk-tile:active { transition-duration: 90ms; transform: scale(.94); background: var(--glass-strong); }
+.dk-tile--main:active { background: rgba(52, 211, 153, .2); border-color: rgba(52, 211, 153, .55); }   /* secondary action: the tile glows as the count bumps */
+.dk-tile--main b { color: var(--good); }
+.dk-tile--quiet b { color: var(--muted); }
+.dk-sq:empty, .dk-sq:not(:has(.sq-wait:not([hidden]))) { display: none; }
+.dk-sq { margin-top: 10px; }
+.dk .sq-wait { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: 18px; border-color: rgba(255,122,26,.6); }
+
+/* grouped list rows (iOS Settings style) */
+.lg-list { margin-top: 14px; padding: 6px; }
+.lg-row { display: grid; grid-template-columns: 40px 1fr 16px; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 10px;
+  border: 0; border-radius: 18px; background: none; color: var(--text); text-align: left; cursor: pointer; transition: background-color 140ms, transform 140ms var(--out); }
+.lg-row + .lg-row { position: relative; }
+.lg-row + .lg-row::before { content: ""; position: absolute; top: 0; left: 62px; right: 12px; height: 1px; background: rgba(255,255,255,.08); }
+.lg-row:active { background: rgba(255,255,255,.08); transform: scale(.985); }
+.lg-row-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: rgba(255,255,255,.1); color: var(--text); }
+.lg-row-icon svg { width: 20px; height: 20px; }
+.lg-row-icon--sq { font: 800 18px/1 var(--font-sans); background: rgba(255,122,26,.22); color: #ffb27a; }
+.lg-row-text { display: grid; gap: 2px; min-width: 0; }
+.lg-row-text b { font-size: 16px; font-weight: 600; }
+.lg-row-text small { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lg-chev { width: 9px; height: 9px; border-right: 2px solid rgba(255,255,255,.35); border-top: 2px solid rgba(255,255,255,.35); transform: rotate(45deg); }
+
+/* ---------- bottom sheets ---------- */
+dialog.sheet { position: fixed; inset: auto 0 0; margin: 0 auto; width: min(100%, 560px); max-height: 86svh; overflow: auto; padding: 8px 18px calc(24px + env(safe-area-inset-bottom));
+  border: 1px solid var(--glass-edge); border-bottom: 0; border-radius: 30px 30px 0 0; color: var(--text);
+  background: rgba(22, 22, 26, .72); -webkit-backdrop-filter: blur(34px) saturate(190%); backdrop-filter: blur(34px) saturate(190%);
+  box-shadow: inset 0 1px 0 var(--glass-hi), 0 -20px 60px rgba(0,0,0,.5); }
+dialog.sheet[open] { animation: sheet-up 360ms var(--spring); }
+dialog.sheet.is-closing { animation: sheet-down 220ms var(--out) forwards; }
+dialog.sheet::backdrop { background: rgba(0,0,0,.45); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); animation: fade-in 260ms var(--out); }
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes sheet-down { to { transform: translateY(100%); } }
+@keyframes fade-in { from { opacity: 0; } }
+.sheet-grab { width: 40px; height: 5px; margin: 4px auto 10px; border-radius: 99px; background: rgba(255,255,255,.28); }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.sheet-head h2 { font: 700 24px/1.1 var(--font-sans); margin: 0; letter-spacing: -.01em; text-transform: none; }
+.sheet-x { min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: rgba(255,255,255,.12); color: var(--text); font: 600 15px/1 var(--font-sans); cursor: pointer; }
+.dk-field + .dk-field { margin-top: 16px; }
+.dk-field label { display: block; margin-bottom: 6px; font-size: 14px; color: var(--muted); font-weight: 600; }
+.dk-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.dk-row .input { height: 52px; font-size: 17px; min-width: 0; border-radius: 16px; background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.14); }
+.dk-row .btn { min-height: 52px; padding-inline: 20px; }
+.dk-sub-h { margin: 18px 0 6px; font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+.sheet .dk-sub-h:first-of-type { margin-top: 0; }
+
+/* ---------- floating glass tab bar with a sliding bubble ---------- */
+body.staff .app-tabs {
+  inset: auto 14px calc(12px + env(safe-area-inset-bottom)); padding: 6px; border-radius: 999px; border: 1px solid var(--glass-edge);
+  background: rgba(28, 28, 32, .55); -webkit-backdrop-filter: blur(28px) saturate(190%); backdrop-filter: blur(28px) saturate(190%);
+  box-shadow: inset 0 1px 0 var(--glass-hi), 0 16px 40px -10px rgba(0,0,0,.75);
+}
+body.staff .app-tabs a { position: relative; z-index: 1; min-height: 54px; padding: 6px 0 4px; border-radius: 999px; font-size: 11px; color: var(--muted); transition: color 200ms; }
+body.staff .app-tabs [aria-current="page"] { color: var(--text); }
+body.staff .app-tabs [aria-current="page"] svg { stroke: var(--accent); }
+.tab-bubble { position: absolute; z-index: 0; top: 6px; bottom: 6px; left: 6px; width: calc((100% - 12px) / 4); border-radius: 999px;
+  background: rgba(255,255,255,.14); box-shadow: inset 0 1px 0 rgba(255,255,255,.3); transform: translateX(calc(var(--to, 0) * 100%));
+  transition: transform 380ms var(--spring); }
+.tab-bubble.no-anim { transition: none; }
+.is-app body.staff { padding-bottom: 0; }
+
+/* ---------- entrance: each block rises in, one after another ---------- */
+/* under 300ms each, all done by ~420ms (Doherty), and only the first time per session (frequency of use) */
+.enter { animation: rise 280ms var(--out) both; }
+.enter:nth-child(2) { animation-delay: 35ms; } .enter:nth-child(3) { animation-delay: 70ms; } .enter:nth-child(4) { animation-delay: 105ms; }
+.enter:nth-child(5) { animation-delay: 140ms; } .enter:nth-child(6) { animation-delay: 140ms; } .enter:nth-child(7) { animation-delay: 140ms; }
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.seen .enter, .seen .dk-scan::after { animation: none; }
+
+/* ---------- iPhone basics on every staff page ---------- */
+body.staff input[type="checkbox"], body.staff input[type="radio"] { width: 22px; height: 22px; accent-color: var(--accent); }
+body.staff .input, body.staff select, body.staff textarea { font-size: max(16px, 1em); }
+
+/* small iPhones (SE): keep count, scan and walk-ins above the tab bar */
+@media (max-height: 700px) {
+  .lg-title h1 { font-size: 34px; }
+  .dk-num { font-size: 80px; }
+  .dk-ring { width: 88px; height: 88px; }
+  .dk-scan { min-height: 66px; }
+  .dk-tile { min-height: 68px; }
+  .dk-tile b { font-size: 26px; }
+}
+@media (max-width: 360px) { .dk-tile { padding: 10px; } .dk-tile span { font-size: 13px; } .lg-chip { display: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  body.staff::before, body.staff::after, .dk-scan::after { animation: none; }
+  .enter { animation: fade-in 200ms both; }
+  .dk-num.is-bump, .dk-pop { animation-duration: 1ms; }
+  dialog.sheet[open], dialog.sheet.is-closing { animation: fade-in 160ms both; }
+  .tab-bubble, .dk-ring-fill { transition: none; }
+}
+
+/* tab bar: real iOS glass blurs hard; content underneath should glow through, not be readable */
+body.staff .app-tabs { background: rgba(22, 22, 26, .9); -webkit-backdrop-filter: blur(40px) saturate(200%); backdrop-filter: blur(40px) saturate(200%); }
+body.staff .app-tabs a { font-size: 12px; }
+/* a soft fade under the tab bar so scrolling content melts away instead of colliding with it */
+.is-app body.staff::after { z-index: -1; }
+.is-app body.staff main::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height: calc(110px + env(safe-area-inset-bottom)); z-index: 59; pointer-events: none;
+  background: linear-gradient(to top, rgba(5,5,6,.92) 30%, rgba(5,5,6,0)); }
+
+/* iPhone SE and other short screens: tighter count card so the walk-ins clear the tab bar */
+@media (max-height: 600px) {
+  .lg-title { margin-bottom: 8px; }
+  .lg-title h1 { font-size: 30px; }
+  .dk-count { padding: 14px 16px 12px; }
+  .dk-num { font-size: 64px; margin-top: 2px; }
+  .dk-ring { width: 74px; height: 74px; }
+  .dk-ring-text b { font-size: 22px; }
+  .dk-cap { display: none; }
+  .dk-scan { min-height: 58px; margin-top: 10px; font-size: 19px; }
+  .dk-scan-icon { width: 36px; height: 36px; }
+  .dk-walk { margin-top: 8px; gap: 8px; }
+  .dk-tile { min-height: 60px; }
+}
+
+/* =====================================================================================
+   EVERY STAFF PAGE (Revenue, Promos, Door access, sign-in): the same glass system
+   ===================================================================================== */
+
+/* large iOS titles and the event chip */
+body.staff #app > h1.h2, body.staff #login h1.h2 { font: 700 40px/1.05 var(--font-sans); letter-spacing: -.02em; text-transform: none; margin: 2px 0 0; }
+body.staff:not(.page-door) #ev-name { display: inline-block; margin: 10px 0 0 !important; padding: 8px 12px; border-radius: 999px; background: var(--glass);
+  border: 1px solid var(--glass-edge); font-size: 13px; color: var(--muted); }
+body.staff:not(.page-door) #ev-name:empty { display: none; }
+body.staff:not(.page-door) #app > p.muted:not(#ev-name) { font-size: 15px; line-height: 1.5; }
+body.staff main.door { padding-bottom: calc(130px + env(safe-area-inset-bottom)); }
+
+/* one navigation: inside the app the bottom tabs do this job; in a browser it is a glass segmented control */
+.is-app body.staff .admin-tabs { display: none; }
+body.staff .admin-tabs { gap: 2px; padding: 4px; border: 1px solid var(--glass-edge); background: var(--glass);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: inset 0 1px 0 var(--glass-hi); }
+body.staff .admin-tabs a { min-height: 40px; padding: 0 16px; font-size: 14px; transition: background-color 200ms, color 200ms; }
+body.staff .admin-tabs a[aria-current="page"] { background: rgba(255,255,255,.16); color: var(--text); box-shadow: inset 0 1px 0 rgba(255,255,255,.3); }
+
+/* panels become glass cards */
+body.staff .panel { position: relative; margin-top: 14px; padding: 18px; background: var(--glass); border: 1px solid var(--glass-edge); border-radius: 26px;
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 -1px 0 rgba(255,255,255,.04), 0 18px 40px -18px rgba(0,0,0,.7); }
+body.staff .panel::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(160deg, rgba(255,255,255,.12) 0%, rgba(255,255,255,0) 36%); }
+body.staff .panel h2 { font: 700 20px/1.2 var(--font-sans); text-transform: none; letter-spacing: -.01em; margin: 0 0 12px; }
+body.staff .panel h3 { font: 600 13px/1.2 var(--font-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); margin: 18px 0 8px; }
+body.staff .door-grid { grid-template-columns: 1fr; gap: 0; margin-top: 0; }
+@media (min-width: 900px) { body.staff .door-grid { grid-template-columns: 1fr 1fr; gap: 0 14px; } }
+
+/* fields and buttons */
+body.staff .input, body.staff select { border-radius: 16px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); min-height: 50px; color: var(--text);
+  transition: border-color 160ms, background-color 160ms; }
+body.staff .input:focus { border-color: rgba(255,122,26,.75); background: rgba(255,255,255,.1); }
+body.staff .btn { border-radius: 999px; min-height: 46px; transition: transform 300ms var(--spring), background-color 200ms; }
+body.staff .btn:active { transition-duration: 90ms; transform: scale(.96); }
+body.staff .btn--primary { background: linear-gradient(180deg, #ff9a4d 0%, #ff7a1a 55%, #f0650a 100%); color: #120700; border: 0;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 10px 26px -10px rgba(255,122,26,.75); }
+body.staff .btn--ghost { background: var(--glass); border: 1px solid var(--glass-edge); color: var(--text); box-shadow: inset 0 1px 0 rgba(255,255,255,.22); }
+body.staff .seg { background: rgba(255,255,255,.06); border-color: var(--glass-edge); }
+body.staff .seg input:checked + span { background: rgba(255,255,255,.9); color: #0b0b0d; }
+body.staff .table th { border-color: rgba(255,255,255,.08); }
+body.staff .table td { border-color: rgba(255,255,255,.06); }
+body.staff .bar { background: rgba(255,255,255,.1); }
+
+/* ---------- folding cards (Revenue sections, New code, After every party): tap the title, the card opens smoothly ---------- */
+.fold-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; margin: -6px 0; padding: 6px 0;
+  border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; font: inherit; }
+.fold-head h2 { margin: 0 !important; }
+.fold-chev { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: rgba(255,255,255,.1);
+  transition: transform 360ms var(--spring), background-color 200ms; }
+.fold-chev::before { content: ""; width: 8px; height: 8px; margin-top: -3px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); }
+.is-folded .fold-chev { transform: rotate(-90deg); }
+.fold-head:active .fold-chev { background: rgba(255,255,255,.2); }
+.fold-body { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 380ms var(--out), opacity 280ms var(--out); }
+.fold-inner { min-height: 0; overflow: hidden; padding-top: 12px; }
+.is-folded .fold-body { grid-template-rows: 0fr; opacity: 0; }
+
+/* ---------- Revenue: the big numbers first ---------- */
+body.staff .rev-hero { display: grid; gap: 16px; margin-top: 16px; padding: 22px 20px; }
+body.staff .rev-hero small { font: 600 14px/1 var(--font-sans); letter-spacing: 0; text-transform: none; color: var(--muted); }
+body.staff .rev-hero > div > b { font-size: clamp(72px, 22vw, 120px); color: var(--text); text-shadow: 0 0 40px rgba(255,122,26,.35); }
+body.staff .rev-facts { grid-template-columns: 1fr 1fr; gap: 10px; }
+body.staff .rev-facts > div { padding: 12px 14px; border-radius: 18px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.08); }
+body.staff .rev-facts dt { font-size: 12px; letter-spacing: .04em; }
+body.staff .rev-facts dd { font-size: 30px; }
+body.staff .report-bar { display: flex; gap: 8px; margin: 12px -16px 0; padding: 2px 16px 6px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+body.staff .report-bar::-webkit-scrollbar { display: none; }
+body.staff .report-bar .btn { flex: none; }
+body.staff .profit-hero b { color: var(--good); text-shadow: 0 0 34px rgba(52,211,153,.35); }
+
+/* ---------- Promos: your codes first, New code folds open ---------- */
+body.page-admin .door-grid > .panel:not(#promo-form) { order: -1; }
+body.staff .code-card { border-color: rgba(255,255,255,.08); }
+body.staff .code-name { font-family: var(--font-display); font-weight: 900; font-size: 26px; letter-spacing: .02em; }
+body.staff .checks-row label, body.staff .check-pill { min-height: 44px; }
+
+/* ---------- sign-in: a glass card under the chrome logo ---------- */
+body.staff #login { position: relative; max-width: 420px !important; margin: 7vh auto 0 !important; padding: 86px 22px 24px; border-radius: 30px;
+  background: var(--glass); border: 1px solid var(--glass-edge); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 1px 0 var(--glass-hi), 0 30px 60px -24px rgba(0,0,0,.8); animation: rise 360ms var(--out) both; }
+body.staff #login[hidden] { display: none; }
+body.staff #login::before { content: ""; position: absolute; top: 26px; left: 50%; width: 170px; height: 46px; transform: translateX(-50%);
+  background: url(/app/splash-logo.webp) center/contain no-repeat; }
+body.staff #login h1.h2 { font-size: 30px; text-align: center; }
+body.staff #login > p.muted { text-align: center; }
+body.staff #login .btn--primary { width: 100%; min-height: 54px; font-size: 17px; }
+.seen body.staff #login { animation: none; }
+
+/* folded cards close fully; small labels readable */
+.is-folded .fold-inner { padding-top: 0; }
+.fold-inner { transition: padding-top 380ms var(--out); }
+body.staff .checks-row small, body.staff .check-pill small { font-size: 13px; }
+body.staff .chart text, body.staff .chart .bar-lab { font-size: 12px; }
+
+/* folding panels: no grid gap between the title and the folded part; the form keeps its spacing inside */
+body.staff .panel:has(> .fold-head) { display: block; }
+body.staff #promo-form .fold-inner { display: grid; gap: 18px; }
+
+/* iOS-style top bar: clear over the glow at the top, frosted glass once you scroll */
+body.staff .site-header { transition: background-color 240ms var(--out), box-shadow 240ms var(--out); }
+body.staff.is-scrolled .site-header { background: rgba(12, 12, 16, .9); -webkit-backdrop-filter: blur(28px) saturate(190%); backdrop-filter: blur(28px) saturate(190%);
+  box-shadow: inset 0 -1px 0 rgba(255,255,255,.08); }
+
+/* sign-in screens: no tab bar until you are in */
+body.staff:has(#login:not([hidden])) .app-tabs { display: none; }
+
+/* report buttons: one row you can swipe sideways; tables fit narrow iPhones */
+body.staff .report-bar { flex-wrap: nowrap; }
+body.staff .table { table-layout: fixed; width: 100%; }
+body.staff .table th, body.staff .table td { overflow-wrap: anywhere; padding-inline: 6px; }
