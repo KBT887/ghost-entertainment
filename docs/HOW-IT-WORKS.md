@@ -29,6 +29,7 @@ The front end is plain HTML, CSS and JavaScript, with no framework and no bundle
 | `public/admin.html`, `public/revenue.html`, `public/access.html` | Owner pages |
 | `public/app/`, `public/sw.js` | Installable staff app and its service worker |
 | `scripts/build.mjs` | `npm run build`: syntax check and link check |
+| `tests/` | `npm test`: end-to-end tests on the local file store |
 
 ## Buying a ticket, end to end
 
@@ -41,7 +42,7 @@ The server (`app.js`, route `POST /api/checkout`) then does these steps:
 1. Checks the event exists and has not ended.
 2. Validates the name and email, fixes common typos such as `gmial.com`, and looks up the domain's MX record, the DNS entry that says where a domain receives mail (`buyerDetails()`, `lib/email-check.js`, `emailProblem()`).
 3. Checks every requested tier is on sale and in stock (`availability()`).
-4. Applies the promo code, if any, and adds a flat service fee per ticket (`serviceFee()`).
+4. Applies the promo code, if any, and adds a flat service fee per ticket (`serviceFee()`). The event page shows every price with that fee already in it, and the total lists the tickets and the fee on separate lines, as Canadian all-in pricing rules expect.
 5. Creates a `pending` order (`store.createOrder()`).
 6. Creates a Stripe Checkout Session, which is the payment page that Stripe hosts, and returns its URL. The browser then goes there.
 
@@ -117,6 +118,8 @@ The door page asks for a password and a staff name. There are two passwords (`ap
 - **Owner:** the `ADMIN_PASSWORD` environment variable. It opens everything.
 - **Door:** a second password the owner sets on the access page. It is stored as a salted scrypt hash in the key-value table under `doorpass` (`POST /api/admin/doorpass`). Changing it signs out every phone using the old one.
 
+Signing in goes through `POST /api/admin/login`, which trades the password for a signed token that lasts seven days. The pages keep the token, never the password, and every other admin route accepts only the token in the `x-admin-key` header. The token's signing key is derived from `ADMIN_PASSWORD` and, for door tokens, from the door password's hash, so changing either password ends those sign-ins on every server. Ten wrong passwords from one network address lock that address out of the sign-in route for 15 minutes, while phones that are already signed in keep working.
+
 `requireAdmin` guards owner routes. `requireDoor` accepts either role. Door staff can check in, undo, add walk-ins, look up buyers and take Square payments. They see counts but no revenue, because `GET /api/admin/summary` deletes the money fields for the door role. Staff names travel in an `x-door-staff` header and are saved with each scan.
 
 ![The door app on a phone: a count of people inside, a Scan tickets button and walk-in buttons](img/door-app.jpg)
@@ -159,7 +162,7 @@ Once Eventbrite closes, `eventbriteFinal` in `data/events.js` freezes the number
 
 ## Storage
 
-`getStore()` in `lib/store.js` picks one of two backends with the same methods. With `DATABASE_URL` (or `POSTGRES_URL`) set, it uses Postgres and creates the `orders`, `tickets` and `kv` tables on first use. Without it, it writes `data/orders.json` and `data/kv.json`, saving through a temporary file and a rename. The key-value table holds everything else: promo rules, door counters, the door password hash and cached Stripe and Square figures.
+`getStore()` in `lib/store.js` picks one of two backends with the same methods. With `DATABASE_URL` (or `POSTGRES_URL`) set, it uses Postgres and creates the `orders`, `tickets`, `kv` and `rl` (rate-limit counters) tables on first use. Without it, it writes `data/orders.json` and `data/kv.json`, saving through a temporary file and a rename. The key-value table holds everything else: promo rules, door counters, the door password hash and cached Stripe and Square figures. Door counters change through `kvUpdate()`, which locks the row, so two phones adding walk-ins at the same moment both count.
 
 ## The owner pages
 
@@ -193,14 +196,14 @@ You can remove Eventbrite by deleting `eventbriteId`, `eventbriteName` and the `
 2. **Unpaid orders hold stock for a limited time.** Two people cannot pay for the last ticket. See `lib/store.js`, `holding()`, and `app.js`, `availability()`.
 3. **Ticket codes come from the order.** Replays cannot create new tickets. See `lib/store.js`, `ticketCode()`.
 4. **Paying has two routes into one function.** The webhook is reliable, the page is fast, and `markPaid()` makes them safe together. See `app.js`, `markPaid()`.
-5. **The public API hides counts.** `publicEvent()` removes capacity, quantities and "left" numbers, and fixes `maxPerOrder` at ten, so the ticket picker cannot be used to probe stock. See `app.js`, `publicEvent()`.
+5. **The public API hides sales numbers.** `publicEvent()` shows the venue's capacity but removes tier quantities and "left" numbers, and fixes `maxPerOrder` at ten, so the ticket picker cannot be used to probe stock. See `app.js`, `publicEvent()`.
 6. **One store interface, two backends.** Develop on a JSON file, deploy on Postgres. See `lib/store.js`, `getStore()`.
 7. **Door results work without colour.** Each state has its own icon, word, tone and vibration. See `public/js/door.js`, `ICON` and `tone()`.
 
 ## What this code does not do
 
-- **No automated tests.** `package.json` has no test script and the repo has no test files. `npm run build` only checks syntax and links.
-- **No rate limiting.** Nothing limits how often an endpoint can be called. Put a limiter in front of the password-protected routes and checkout before you go live.
+- **Few tests.** `npm test` covers sign-in, the rate limits, checkout holds and the door counters on the local file store. The Postgres code paths have no automated tests.
+- **Rate limits cover sign-in, checkout and promo codes only.** Limits are counted per network address in the database: 10 wrong passwords per 15 minutes, 30 checkout attempts per 10 minutes, 30 unpaid tickets held at once, 10 wrong promo codes per 10 minutes. The address comes from Vercel's `x-real-ip` header; on another host, change `clientIp()` in `app.js`.
 - **Overselling re-check is not atomic.** See "How overselling is prevented".
 - **The file store is for one process.** `fileStore()` loads orders into memory at start and has no locking. Vercel cannot keep files, so production needs Postgres.
 - **The door and admin pages show the first event only.** They read `events[0]`.

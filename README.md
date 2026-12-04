@@ -4,13 +4,13 @@ An event ticketing site. It sells tickets through Stripe Checkout, gives every t
 
 This is the code behind [ghostentertainment.ca](https://ghostentertainment.ca), an events brand in Windsor, Ontario. I made it public so you can see how a small ticketing site works and reuse the code for your own events. The code is under the MIT licence. The Ghost Entertainment name, logo, photos and videos are not yours to reuse (see [Licence](#licence)).
 
-It sold the tickets for one real event, a Halloween party in October 2026, and was last checked from a clean clone on 3 December 2026. It is one brand's working site, not a packaged product, and it has no automated tests (see [Status and limits](#status-and-limits)).
+It sold the tickets for one real event, a Halloween party in October 2026, and was last checked from a clean clone on 3 December 2026. It is one brand's working site, not a packaged product, and its tests cover only part of it (see [Status and limits](#status-and-limits)).
 
 ![The event page: event details on the left, and on the right the ticket picker with two Tricks tickets selected](docs/img/event-page.jpg)
 
 ## What it does
 
-- Shows a home page and an event page with a ticket picker, promo codes and a service fee per ticket.
+- Shows a home page and an event page with a ticket picker, promo codes and prices that include the service fee.
 - Takes payment through Stripe Checkout. With no Stripe key it runs in demo mode and charges nothing.
 - Gives the buyer a confirmation page with one QR ticket per person.
 - Lets door staff scan or type a ticket code on a phone and see "Admit" or "Already in".
@@ -88,6 +88,7 @@ Before you sell real tickets, read [Make it your own](docs/HOW-IT-WORKS.md#make-
 | `public/` | The pages, their JavaScript and CSS, and the installable staff app |
 | `api/index.js`, `vercel.json` | What Vercel needs to run the same app |
 | `scripts/build.mjs` | `npm run build`: checks that the JavaScript parses and that local links resolve |
+| `tests/` | `npm test`: end-to-end tests of sign-in, rate limits, checkout and the door counters |
 | `docs/` | The walkthrough and its screenshots |
 
 ## Make it yours
@@ -106,8 +107,8 @@ The full list is in [Make it your own](docs/HOW-IT-WORKS.md#make-it-your-own).
 
 Check these before you rely on the code:
 
-- There are no automated tests. `npm run build` only checks syntax and links.
-- There is no rate limiting. Add it before you go live.
+- `npm test` runs on the local file store only. The Postgres code has no automated tests.
+- Sign-in, checkout and promo codes are rate-limited per network address. The address comes from a header Vercel sets, so check `clientIp()` in `app.js` before you host anywhere else.
 - The door and owner pages show only the first event in `data/events.js`.
 - Only a full refund cancels tickets, and you make refunds in the Stripe dashboard.
 - The site sends no email itself. The link back to the tickets is on the Stripe receipt.
