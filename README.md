@@ -1,85 +1,125 @@
 # Ghost Entertainment website
 
-Minimal dark site with Stripe ticketing, QR tickets and a door check-in app.
+An event ticketing site. It sells tickets through Stripe Checkout, gives every ticket its own QR code, and has a door page that staff open on their phones to scan those codes. The server is Node.js with Express, and the pages are plain HTML, CSS and JavaScript with no framework and no build step.
 
-## Run it
+This is the code behind [ghostentertainment.ca](https://ghostentertainment.ca), an events brand in Windsor, Ontario. I made it public so you can see how a small ticketing site works and reuse the code for your own events. The code is under the MIT licence. The Ghost Entertainment name, logo, photos and videos are not yours to reuse (see [Licence](#licence)).
+
+It sold the tickets for one real event, a Halloween party in October 2026, and was last checked from a clean clone on 3 December 2026. It is one brand's working site, not a packaged product, and it has no automated tests (see [Status and limits](#status-and-limits)).
+
+![The event page: event details on the left, and on the right the ticket picker with two Tricks tickets selected](docs/img/event-page.jpg)
+
+## What it does
+
+- Shows a home page and an event page with a ticket picker, promo codes and a service fee per ticket.
+- Takes payment through Stripe Checkout. With no Stripe key it runs in demo mode and charges nothing.
+- Gives the buyer a confirmation page with one QR ticket per person.
+- Lets door staff scan or type a ticket code on a phone and see "Admit" or "Already in".
+- Gives the owner pages for promo codes, the door password and revenue.
+- Stores orders in a JSON file on your machine, or in Postgres when deployed.
+
+[How this site works](docs/HOW-IT-WORKS.md) explains each part and names the file and function behind it.
+
+## Why this one
+
+- It is small enough to read. The server is one file of about 1,100 lines (`app.js`) plus five modules in `lib/`, and it has five dependencies: `express`, `stripe`, `pg`, `qrcode` and `dotenv`.
+- It keeps going after the payment. The code covers the scan at the door, the alarm on a repeat scan, and refunds that cancel tickets.
+- It comes with the event it was built for. `data/events.js` holds that Halloween party as the working example, with a venue change, ticket types that closed and reopened, and Eventbrite and e-transfer sales counted against the same capacity.
+
+Compared with a ticketing platform such as Eventbrite, you set your own fee and keep your own buyer list. In exchange you host the site and look after it yourself.
+
+## Try it
+
+You need Git and [Node.js](https://nodejs.org) 20 or newer.
 
 ```bash
-cd site
+git clone https://github.com/KBT887/ghost-entertainment.git
+cd ghost-entertainment
 npm install
 npm start
 ```
 
-Open http://localhost:3000.
+The clone downloads about 120 MB, because the event photos and videos are in the repo. The terminal then prints this, and the site is at http://localhost:3000:
 
-With no Stripe key the site runs in **demo mode**: checkout skips payment and nothing is charged.
+```text
+  👻 Ghost Entertainment running at http://localhost:3000
+  Payments: DEMO MODE (no Stripe key, nothing is charged)
+  Orders stored in: data/orders.json
+  Door app: disabled (set ADMIN_PASSWORD)
+  Eventbrite sales: saved numbers only (set EVENTBRITE_TOKEN for live)
+```
 
-## Turn on Stripe (test mode first)
+### Buy a demo ticket
 
-1. In the Stripe dashboard, switch on **Test mode** and copy the **Secret key** (`sk_test_…`) from Developers → API keys.
-2. Open `site/.env` and paste it after `STRIPE_SECRET_KEY=`.
-3. Restart the server. The console should say `Payments: Stripe TEST mode`.
-4. Pay with Stripe's test card `4242 4242 4242 4242`, any future expiry date and any 3-digit CVC.
+The event in the repo is over and sold out, so its ticket picker is closed. To open it again, edit the `tricks-or-treats` event in `data/events.js`:
 
-Only switch to a live key (`sk_live_…`) once the site is on a real domain with HTTPS. Then set `BASE_URL` in `.env` to that domain.
+1. Change the year in `startsAt` and `endsAt` to a future year.
+2. In the `tricks` tier, delete the `soldOutAt` line and change the year in `salesEnd` to the same future year.
+3. Stop the server with Ctrl+C and run `npm start` again.
 
-Webhooks are optional on localhost. The confirmation page checks Stripe directly, so tickets appear without them. Once the site is deployed, add a webhook for `checkout.session.completed` and `checkout.session.expired` pointing at `/api/stripe/webhook`, and put its signing secret in `STRIPE_WEBHOOK_SECRET`.
+Open http://localhost:3000/events/tricks-or-treats, add a Tricks ticket, type a name and an email, and press Checkout. The confirmation page shows the QR ticket under the words "Demo order · nothing charged".
 
-## Home page hero (scroll-scrubbed video)
+Use an email address at a real domain. The server checks that the domain can receive mail, and it turns away `example.com` and throwaway inboxes. In demo mode nothing is sent to the address.
 
-The top of the home page is a tall scroll track (450vh desktop, 420vh phones) with a sticky full-screen video. Scrolling moves the video from its first frame to its last; it never autoplays, loops or plays sound.
+### Open the door app
 
-| Scroll | Video | On screen |
-|---|---|---|
-| 0–36% | the pour | video + nav only |
-| 36–60% | close-up inside the glass | "LIGHTS LOW. VOLUME UP." |
-| 64–100% | hands, then the clink | "RAISE ONE · WITH US." either side of the glasses |
-| 79%+ | holds on the clink | bottom links bar |
+1. Copy `.env.example` to `.env` and set `ADMIN_PASSWORD` to any password.
+2. Restart the server and open http://localhost:3000/door.
+3. Sign in with a name and that password, choose "Find a ticket", and type the code printed under the QR. It looks like `GE-XXXX-XXXX`.
 
-- Timing lives in `public/index.html` (`data-fade-in` / `data-fade-out` on each block). The logic is `public/js/scrub.js`.
-- Phones load the 720p file (2 MB); desktops load 1080p (6 MB). The whole clip downloads once so scrubbing is smooth.
-- People with "reduce motion" turned on get a single still of the clink with the final line.
-- New video? Replace `../website_media/source/pour_toast_source.mp4` and run `npm run media` (needs ffmpeg; set `FFMPEG` if it isn't on your PATH).
+<img src="docs/img/door-app.jpg" alt="The door app on a phone: a count of people inside, a Scan tickets button and walk-in buttons" width="260"> <img src="docs/img/door-admit.jpg" alt="The door app after a valid ticket: a green screen with the word Admit, the guest's name and the ticket code" width="260">
 
-## Build check
+To scan with the camera from a phone, the site has to be on HTTPS. Browsers only allow camera access on HTTPS pages and on localhost.
 
-`npm run build` checks that all JavaScript parses, every local link and asset in the HTML exists, and the hero media is present.
+## Take real payments
 
-## Hosting on Vercel
+1. In the Stripe dashboard, turn on test mode and copy the secret key (`sk_test_...`).
+2. Put it in `.env` as `STRIPE_SECRET_KEY` and restart. The terminal now says `Payments: Stripe TEST mode`.
+3. Pay with Stripe's test card `4242 4242 4242 4242`, any future expiry date and any CVC.
 
-- `api/index.js` runs the same Express app (`app.js`) as a Vercel function; `public/` is served by Vercel's CDN; `vercel.json` maps `/events/:slug`, `/success` and `/door` to their pages.
-- Orders go in **Postgres** when `DATABASE_URL` (or `POSTGRES_URL`) is set. Tables are created automatically on first request. Without it, orders go in `data/orders.json` (local only; Vercel can't keep files).
-- Eventbrite numbers refresh on demand (when older than 2 minutes), so no background timer is needed.
-- Set in Vercel → Project → Settings → Environment Variables: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `ADMIN_PASSWORD`, `EVENTBRITE_TOKEN`, and `DATABASE_URL` (added for you when you connect a Neon database). Optional: `BASE_URL=https://your-domain`.
-- Stripe webhook: `https://your-domain/api/stripe/webhook`, events `checkout.session.completed` and `checkout.session.expired`.
-- Project root directory on Vercel: `site`.
+Before you sell real tickets, read [Make it your own](docs/HOW-IT-WORKS.md#make-it-your-own) and [Hosting on Vercel](docs/HOW-IT-WORKS.md#hosting-on-vercel). They cover the webhook, the database and the secrets you have to set.
 
-## Pages
+## What is inside
 
-| Page | What it is |
+| Path | What it holds |
 |---|---|
-| `/` | Home: next event, countdown, past nights |
-| `/events/tricks-or-treats` | Event page with ticket picker and checkout |
-| `/success` | Confirmation with one QR ticket per person, calendar file, print |
-| `/door` | Staff check-in: scan QR with the phone camera (Chrome/Android) or type the code. Password is `ADMIN_PASSWORD` in `.env` |
+| `app.js` | The whole server: public API, checkout, Stripe webhook, door and owner API |
+| `data/events.js` | Events, ticket types, prices in cents, capacity, policies and FAQ |
+| `lib/` | Order storage, promo codes, the email check, Eventbrite and Square |
+| `public/` | The pages, their JavaScript and CSS, and the installable staff app |
+| `api/index.js`, `vercel.json` | What Vercel needs to run the same app |
+| `scripts/build.mjs` | `npm run build`: checks that the JavaScript parses and that local links resolve |
+| `docs/` | The walkthrough and its screenshots |
 
-## Editing events and prices
+## Make it yours
 
-Everything lives in `data/events.js`: names, dates, prices (in cents), quantities, sales windows, policies and FAQ. Restart the server after editing.
+Start with these, in this order:
 
-Prices are only ever read on the server, so nobody can change what they pay from their browser. Unpaid checkouts hold their tickets for 30 minutes so the last early-bird ticket can't be sold twice.
+1. Replace the event in `data/events.js` with your own.
+2. Replace the name, logo, photos and videos in `public/`. They belong to Ghost Entertainment.
+3. Rename the ticket type ids `treats`, `tricks` and `last-call`, which are written into `app.js`. Remove the ladies-ticket rule if you do not need it.
+4. Put your own Square application id in `public/js/door.js` and your own contact address in `public/js/success.js`.
+5. Set a long random `TICKET_SECRET` and a strong `ADMIN_PASSWORD`.
 
-## Orders
+The full list is in [Make it your own](docs/HOW-IT-WORKS.md#make-it-your-own).
 
-Paid orders are stored in `data/orders.json`. That's fine for one machine. Use a real database before running the site on a host with more than one server.
+## Status and limits
 
-## Eventbrite sales
+Check these before you rely on the code:
 
-Events with an `eventbriteId` in `data/events.js` pull their sales from Eventbrite. The site shows the combined number sold, and Eventbrite sales count against capacity and the early-bird cap, so the two shops can't oversell together.
+- There are no automated tests. `npm run build` only checks syntax and links.
+- There is no rate limiting. Add it before you go live.
+- The door and owner pages show only the first event in `data/events.js`.
+- Only a full refund cancels tickets, and you make refunds in the Stripe dashboard.
+- The site sends no email itself. The link back to the tickets is on the Stripe receipt.
 
-- **Live:** put a private token from https://www.eventbrite.com/platform/api-keys in `EVENTBRITE_TOKEN` in `.env` and restart. The server refreshes every 2 minutes.
-- **Without a token:** the site uses the last saved numbers in `data/eventbrite.json`.
+The guide lists the rest under [What this code does not do](docs/HOW-IT-WORKS.md#what-this-code-does-not-do).
 
-Each tier's `eventbriteName` must match the ticket name on Eventbrite exactly (case and punctuation are ignored).
+Last checked on 3 December 2026 with Node 24 and npm 11 on Windows 11, from a clean clone: the install, the start, the build check, a demo purchase and a door check-in all worked.
 
-Eventbrite buyers get Eventbrite tickets, so scan those with the Eventbrite Organizer app at the door. The `/door` app scans tickets bought on this site.
+Found a mistake? [Open an issue](https://github.com/KBT887/ghost-entertainment/issues).
+
+## Licence
+
+The code and the guides are under the [MIT licence](LICENSE), © 2026 Kelvin Bonner.
+
+The licence does not cover the Ghost Entertainment name and logo, or any image or video in this repository. Those stay with their owners and are here only so the site runs as it does in production. The photos show real guests, so do not republish them. [NOTICE.md](NOTICE.md) has the details, and the licence of the one bundled library, jsQR (Apache 2.0).
