@@ -25,6 +25,11 @@ const MAX_PER_ORDER = 10;
 export const SERVICE_FEE_PER_TICKET = 132; // cents
 export const serviceFee = (subtotal, tickets) => (subtotal > 0 ? SERVICE_FEE_PER_TICKET * tickets : 0);
 const HOLD_MINUTES = 30; // Stripe's minimum Checkout expiry
+const CHECKOUT_TRIES = 30;       // per address per 10 minutes
+const MAX_HELD_PER_ADDRESS = 30; // unpaid tickets held from one address for one event
+// Wrong promo codes per address per 10 minutes: a 100%-off code issues tickets without Stripe.
+const PROMO_FAILS = 10;
+const PROMO_WINDOW = 10 * 60_000;
 
 export const stripe = STRIPE_KEY ? new Stripe(STRIPE_KEY) : null;
 const onVercel = !!process.env.VERCEL;
@@ -119,13 +124,14 @@ async function upgradeFee(event) {
   return Math.max(0, guys - treats.price);
 }
 
-// Public view: no ticket numbers anywhere: no capacity, no tier quantities, no "N left",
+// Public view: the venue's maximum capacity, but no sales numbers: no tier quantities, no "N left",
 // and the per-order max is the flat order cap, so the picker can't be used to probe what's left.
 async function publicEvent(e) {
-  const { tiers, eventbriteId, eventbriteName, eventbriteFinal, manualSales, capacity, ...rest } = e;
+  const { tiers, eventbriteId, eventbriteName, eventbriteFinal, manualSales, ...rest } = e;
   const a = await availability(e);
   return {
     ...rest,
+    capacity: Number(e.capacity),
     tiers: a.tiers.map(({ overBy, left, quantity, maxPerOrder, ...t }) => ({ ...t, left: null, quantity: null, maxPerOrder: maxPerOrder > 0 ? MAX_PER_ORDER : 0 })),
     soldOut: a.soldOut,
     ended: Date.now() >= Date.parse(e.endsAt), // the night is over: pages switch to recap mode
@@ -259,16 +265,34 @@ app.get('/api/events/:slug', wrap(async (req, res) => {
 app.post('/api/promo', wrap(async (req, res) => {
   const event = findEvent(String(req.body?.eventSlug || ''));
   if (!event) return res.status(404).json({ error: 'Event not found.' });
+  const store = await getStore();
+  const guessKey = `promo:${addressOf(req)}`;
+  // Count first and take it back on success, so a burst of parallel guesses can't all slip under the limit.
+  const seen = await store.hit(guessKey, PROMO_WINDOW);
+  if (seen.n > PROMO_FAILS) return tooMany(res, seen.resetAt, 'Too many wrong codes.');
   try {
     const { rule, remaining } = await findPromo(event, req.body?.code);
+    await store.hit(guessKey, PROMO_WINDOW, -1);
     res.json(publicPromo(rule, remaining, event));
   } catch (err) {
+    if (err.status === 400) await store.hit(guessKey, PROMO_WINDOW, -1);
     res.status(err.status || 400).json({ error: err.message });
   }
 }));
 
+// Release a pending order's hold (the buyer backed out, or started a new checkout).
+async function releaseOrder(store, order) {
+  if (stripe && order.stripeSessionId) {
+    try { await stripe.checkout.sessions.expire(order.stripeSessionId); } catch { /* already done */ }
+  }
+  await store.updateOrder(order.id, { status: 'canceled' });
+}
+
 app.post('/api/checkout', wrap(async (req, res) => {
   const store = await getStore();
+  const address = addressOf(req);
+  const attempts = await store.hit(`checkout:${address}`, 10 * 60_000);
+  if (attempts.n > CHECKOUT_TRIES) return tooMany(res, attempts.resetAt, 'Too many checkout attempts from this network.');
   const event = findEvent(String(req.body?.eventSlug || ''));
   if (!event) return res.status(404).json({ error: 'Event not found.' });
   if (Date.now() >= Date.parse(event.endsAt)) return res.status(409).json({ error: 'This night is over. Follow @ghost_.entertainment for the next one.' });
@@ -304,13 +328,22 @@ app.post('/api/checkout', wrap(async (req, res) => {
     return res.status(400).json({ error: "Please confirm you understand TREATS is a ladies' ticket." });
   }
   if (count > MAX_PER_ORDER) return res.status(400).json({ error: `Max ${MAX_PER_ORDER} tickets per order.` });
+  // Real buyers share one campus Wi-Fi address during a drop, so this stays generous on purpose.
+  if ((await store.heldByAddress(event.slug, address)) + count > MAX_HELD_PER_ADDRESS) {
+    return res.status(429).json({ error: 'Too many unpaid tickets are on hold from your network right now. Try again in a minute, or switch to mobile data.' });
+  }
 
   // Promo code: a discount on each eligible ticket (the service fee stays).
   let promo = null;
   if (req.body?.promo) {
+    const guessKey = `promo:${address}`;
+    const seen = await store.hit(guessKey, PROMO_WINDOW);
+    if (seen.n > PROMO_FAILS) return tooMany(res, seen.resetAt, 'Too many wrong codes.', { promo: true });
     try {
       promo = await findPromo(event, req.body.promo);
+      await store.hit(guessKey, PROMO_WINDOW, -1);
     } catch (err) {
+      if (err.status === 400) await store.hit(guessKey, PROMO_WINDOW, -1);
       return res.status(err.status === 400 ? 400 : 409).json({ error: err.message, promo: true });
     }
     const { rule, remaining } = promo;
@@ -329,7 +362,9 @@ app.post('/api/checkout', wrap(async (req, res) => {
   const fee = demoMode ? 0 : serviceFee(subtotal, count);
   const total = subtotal + fee;
   const expiresAt = new Date(Date.now() + HOLD_MINUTES * 60_000 + 30_000).toISOString();
-  const order = await store.createOrder({ eventSlug: event.slug, items, total, expiresAt, name: buyer.name, email: buyer.email });
+  // One live checkout per email per event: release the older hold only once this attempt is valid.
+  for (const old of await store.pendingByEmail(event.slug, buyer.email)) await releaseOrder(store, old);
+  const order = await store.createOrder({ eventSlug: event.slug, items, total, expiresAt, name: buyer.name, email: buyer.email, ipHash: address });
 
   // Re-check after holding: if two buyers raced for the last tickets on different
   // servers, the later one is released instead of overselling.
@@ -408,12 +443,7 @@ app.post('/api/checkout', wrap(async (req, res) => {
 app.post('/api/checkout/cancel', wrap(async (req, res) => {
   const store = await getStore();
   const order = await store.getOrder(String(req.body?.orderId || ''));
-  if (order && order.status === 'pending') {
-    if (stripe && order.stripeSessionId) {
-      try { await stripe.checkout.sessions.expire(order.stripeSessionId); } catch { /* already done */ }
-    }
-    await store.updateOrder(order.id, { status: 'canceled' });
-  }
+  if (order && order.status === 'pending') await releaseOrder(store, order);
   res.json({ ok: true });
 }));
 
@@ -474,10 +504,71 @@ async function roleFor(key) {
   if (dp?.hash && dp?.salt && sameBytes(hashPw(given, dp.salt), Buffer.from(dp.hash, 'hex'))) return 'door';
   return null;
 }
+
+// Sign-in tokens: `role.expiry.signature`, checked on any server instance with no shared memory.
+// The owner key comes from ADMIN_PASSWORD (scrypt, so a token can't be used to guess the password offline);
+// the door key also mixes in the door password's hash and salt. Changing ADMIN_PASSWORD voids every token,
+// changing or removing the door password voids every door token (on other instances within the 10 s cache).
+const TOKEN_MS = 7 * 86400_000;
+const OWNER_KEY = ADMIN_PASSWORD ? crypto.scryptSync(ADMIN_PASSWORD, `ge-staff-token:${process.env.TICKET_SECRET || ''}`, 32) : null;
+async function tokenKey(role) {
+  if (!OWNER_KEY) return null;
+  if (role === 'owner') return crypto.createHmac('sha256', OWNER_KEY).update('owner').digest();
+  const dp = await doorPassRecord();
+  return dp?.hash && dp?.salt ? crypto.createHmac('sha256', OWNER_KEY).update(`door:${dp.salt}:${dp.hash}`).digest() : null;
+}
+const tokenSig = (key, body) => crypto.createHmac('sha256', key).update(body).digest('base64url');
+async function signToken(role, exp) {
+  const body = `${role}.${exp}`;
+  return `${body}.${tokenSig(await tokenKey(role), body)}`;
+}
+async function roleForToken(token) {
+  const parts = String(token || '').split('.');
+  const [role, exp, sig] = parts;
+  if (parts.length !== 3 || !['owner', 'door'].includes(role) || !(Number(exp) > Date.now())) return null;
+  const key = await tokenKey(role);
+  return key && sameBytes(Buffer.from(sig), Buffer.from(tokenSig(key, `${role}.${exp}`))) ? role : null;
+}
+
+// Vercel sets x-real-ip itself, overwriting anything the client sent; req.ip is the local fallback.
+const clientIp = (req) => String(req.get('x-real-ip') || req.ip || '');
+// Counters and orders keep a keyed hash of the address, never the address.
+const IP_KEY = crypto.createHash('sha256').update(`ge-address:${process.env.TICKET_SECRET || ''}:${ADMIN_PASSWORD}`).digest();
+const addressOf = (req) => crypto.createHmac('sha256', IP_KEY).update(clientIp(req)).digest('base64url').slice(0, 22);
+function tooMany(res, resetAt, msg, extra = {}) {
+  const s = Math.max(1, Math.ceil((resetAt - Date.now()) / 1000));
+  const m = Math.ceil(s / 60);
+  res.set('Retry-After', String(s));
+  return res.status(429).json({ error: `${msg} Try again in ${m} minute${m === 1 ? '' : 's'}.`, ...extra });
+}
+
+// Staff sign in once and get a token, so a signed-in door phone keeps working even while its shared
+// venue address is locked out by someone else's wrong guesses.
+const LOGIN_FAILS = 10;
+app.post('/api/admin/login', wrap(async (req, res) => {
+  if (!ADMIN_PASSWORD) return res.status(503).json({ error: 'Set ADMIN_PASSWORD to use the door app.' });
+  const store = await getStore();
+  const key = `login:${addressOf(req)}`;
+  // Count every attempt first (so parallel guesses can't all slip under the limit); a right password takes it back.
+  const seen = await store.hit(key, 15 * 60_000);
+  // Locked: answer before looking at the password, so a guess made now can't succeed.
+  if (seen.n > LOGIN_FAILS) return tooMany(res, seen.resetAt, 'Too many wrong passwords from this network.');
+  const role = await roleFor(req.body?.password);
+  if (!role) {
+    // Log a spread-out attack, never lock everyone: that would also shut the door staff out.
+    if ((await store.hit('login:all', 3600_000)).n === 101) console.warn('Staff sign-in: more than 100 wrong passwords in the last hour.');
+    return res.status(401).json({ error: 'Wrong password.' });
+  }
+  await store.hit(key, 15 * 60_000, -1);
+  const exp = Date.now() + TOKEN_MS;
+  res.json({ role, token: await signToken(role, exp), expiresAt: new Date(exp).toISOString() });
+}));
+
+// Every other admin route takes the token only, never a raw password.
 // owner only
 function requireAdmin(req, res, next) {
   if (!ADMIN_PASSWORD) return res.status(503).json({ error: 'Set ADMIN_PASSWORD to use the door app.' });
-  roleFor(req.headers['x-admin-key']).then((role) => {
+  roleForToken(req.headers['x-admin-key']).then((role) => {
     if (role === 'owner') { req.role = role; return next(); }
     if (role === 'door') return res.status(403).json({ error: 'The door password only opens the Door page.', role });
     res.status(401).json({ error: 'Wrong password.' });
@@ -486,7 +577,7 @@ function requireAdmin(req, res, next) {
 // owner or door staff
 function requireDoor(req, res, next) {
   if (!ADMIN_PASSWORD) return res.status(503).json({ error: 'Set ADMIN_PASSWORD to use the door app.' });
-  roleFor(req.headers['x-admin-key']).then((role) => {
+  roleForToken(req.headers['x-admin-key']).then((role) => {
     if (!role) return res.status(401).json({ error: 'Wrong password.' });
     req.role = role;
     next();
@@ -796,13 +887,13 @@ app.post('/api/admin/walkin', requireDoor, wrap(async (req, res) => {
   const event = findEvent(String(req.body?.eventSlug || '')) || events[0];
   const delta = Math.max(-1, Math.min(1, Math.trunc(Number(req.body?.delta) || 0)));
   const store = await getStore();
-  const key = `walkins:${event.slug}`;
-  const n = Math.max(0, ((await store.kvGet(key)) || 0) + delta);
-  await store.kvSet(key, n);
-  const logKey = `walkinlog:${event.slug}`;
-  const log = (await store.kvGet(logKey)) || [];
-  if (delta > 0) log.push(new Date().toISOString()); else if (delta < 0) log.pop();
-  await store.kvSet(logKey, log);
+  const n = await store.kvUpdate(`walkins:${event.slug}`, (v) => Math.max(0, (v || 0) + delta));
+  const at = new Date().toISOString();
+  await store.kvUpdate(`walkinlog:${event.slug}`, (log) => {
+    log = log || [];
+    if (delta > 0) log.push(at); else if (delta < 0) log.pop();
+    return log;
+  });
   res.json({ walkins: n });
 }));
 
@@ -815,22 +906,22 @@ app.post('/api/admin/walkin', requireDoor, wrap(async (req, res) => {
 // A sale is only ever counted once; a paid walk-in also counts +1 inside.
 const SQ_PENDING_MS = 2 * 3600 * 1000;
 async function recordDoorSale(store, event, pend, res) {
-  const key = `doorsales:${event.slug}`;
-  const list = (await store.kvGet(key)) || [];
-  let walkins = (await store.kvGet(`walkins:${event.slug}`)) || 0;
-  if (list.some((d) => d.state === pend.state)) return { duplicate: true, walkins };
   const sale = { state: pend.state, kind: pend.kind, amount: pend.amount, code: pend.code || '', tx: String(res.tx || '').slice(0, 80),
     clientTx: String(res.clientTx || '').slice(0, 80), by: pend.by || '', at: new Date().toISOString() };
-  list.push(sale);
-  await store.kvSet(key, list);
-  if (pend.kind === 'walkin') {
-    walkins += 1;
-    await store.kvSet(`walkins:${event.slug}`, walkins);
-    const logKey = `walkinlog:${event.slug}`;
-    const log = (await store.kvGet(logKey)) || [];
-    log.push(sale.at);
-    await store.kvSet(logKey, log);
+  let duplicate = false;
+  // The duplicate check runs inside the locked update, so two reports of one sale count it once.
+  await store.kvUpdate(`doorsales:${event.slug}`, (list) => {
+    list = list || [];
+    duplicate = list.some((d) => d.state === pend.state);
+    if (!duplicate) list.push(sale);
+    return list;
+  });
+  if (duplicate || pend.kind !== 'walkin') {
+    const walkins = (await store.kvGet(`walkins:${event.slug}`)) || 0;
+    return duplicate ? { duplicate, walkins } : { sale, walkins };
   }
+  const walkins = await store.kvUpdate(`walkins:${event.slug}`, (v) => (v || 0) + 1);
+  await store.kvUpdate(`walkinlog:${event.slug}`, (log) => [...(log || []), sale.at]);
   return { sale, walkins };
 }
 
@@ -1011,12 +1102,13 @@ app.post('/api/admin/checkin', requireDoor, wrap(async (req, res) => {
   // who scanned it (door staff type their name on unlock): shown when the same ticket comes back
   const staff = String(req.get('x-door-staff') || '').trim().slice(0, 40);
   const byKey = `scanby:${hit.order.eventSlug}`;
-  const byMap = (await store.kvGet(byKey)) || {};
-  if (!hit.already && staff && !byMap[code]) await store.kvSet(byKey, { ...byMap, [code]: staff });
+  const byMap = !hit.already && staff
+    ? await store.kvUpdate(byKey, (m) => (m?.[code] ? m : { ...m, [code]: staff }))
+    : (await store.kvGet(byKey)) || {};
   if (!hit.already && upgraded) {
-    const key = `upgrades:${hit.order.eventSlug}`;
-    const list = (await store.kvGet(key)) || [];
-    if (!list.some((u) => u.code === code)) await store.kvSet(key, [...list, { code, fee, at: new Date().toISOString() }]);
+    const at = new Date().toISOString();
+    await store.kvUpdate(`upgrades:${hit.order.eventSlug}`, (list) =>
+      ((list || []).some((u) => u.code === code) ? list : [...(list || []), { code, fee, at }]));
   }
   res.json({
     upgraded,
@@ -1038,9 +1130,7 @@ app.post('/api/admin/checkin/undo', requireDoor, wrap(async (req, res) => {
   const code = String(req.body?.code || '').trim().toUpperCase();
   const hit = await store.undoCheckIn(code);
   if (!hit) return res.status(404).json({ error: 'No ticket with that code.' });
-  const key = `upgrades:${hit.order.eventSlug}`;
-  const list = (await store.kvGet(key)) || [];
-  if (list.some((u) => u.code === code)) await store.kvSet(key, list.filter((u) => u.code !== code));
+  await store.kvUpdate(`upgrades:${hit.order.eventSlug}`, (list) => (list || []).filter((u) => u.code !== code));
   res.json({ code, checkedInAt: hit.ticket.checkedInAt });
 }));
 
@@ -1075,6 +1165,9 @@ app.get('/admin', (_req, res) => res.sendFile(path.join(pub, 'admin.html')));
 app.get('/revenue', (_req, res) => res.sendFile(path.join(pub, 'revenue.html')));
 app.get('/staff', (_req, res) => res.sendFile(path.join(pub, 'staff.html')));
 app.get('/access', (_req, res) => res.sendFile(path.join(pub, 'access.html')));
+// A missing page falls through to the 404 page instead of an error.
+app.get('/privacy', (_req, res, next) => res.sendFile(path.join(pub, 'privacy.html'), (err) => err && next()));
+app.get('/terms', (_req, res, next) => res.sendFile(path.join(pub, 'terms.html'), (err) => err && next()));
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }));
 app.use((_req, res) => res.status(404).type('html').send(notFoundHtml));
 
