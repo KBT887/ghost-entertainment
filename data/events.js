@@ -123,7 +123,7 @@ export const events = [
       },
       {
         q: 'Are there any extra fees?',
-        a: 'Just a $1.32 service fee per ticket, shown on the total before you pay.',
+        a: 'No. Every ticket price already includes our per-ticket service fee. The total shows the tickets and the fee as separate lines before you pay.',
       },
     ],
   },
