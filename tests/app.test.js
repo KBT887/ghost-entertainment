@@ -208,3 +208,10 @@ test('promo guessing: 10 wrong codes per address, then 429 (also inside checkout
   assert.equal(inCheckout.status, 429);
   assert.equal(inCheckout.data.promo, true);
 });
+
+test('a burst of parallel guesses gets no more than 10 tries', async () => {
+  const ip = newIp();
+  const rs = await Promise.all(Array.from({ length: 30 }, () => login('wrong', ip)));
+  assert.equal(rs.filter((r) => r.status === 401).length, 10);
+  assert.equal(rs.filter((r) => r.status === 429).length, 20);
+});

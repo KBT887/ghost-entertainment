@@ -266,13 +266,15 @@ app.post('/api/promo', wrap(async (req, res) => {
   if (!event) return res.status(404).json({ error: 'Event not found.' });
   const store = await getStore();
   const guessKey = `promo:${addressOf(req)}`;
-  const seen = await store.peek(guessKey);
-  if (seen.n >= PROMO_FAILS) return tooMany(res, seen.resetAt, 'Too many wrong codes.');
+  // Count first and take it back on success, so a burst of parallel guesses can't all slip under the limit.
+  const seen = await store.hit(guessKey, PROMO_WINDOW);
+  if (seen.n > PROMO_FAILS) return tooMany(res, seen.resetAt, 'Too many wrong codes.');
   try {
     const { rule, remaining } = await findPromo(event, req.body?.code);
+    await store.hit(guessKey, PROMO_WINDOW, -1);
     res.json(publicPromo(rule, remaining, event));
   } catch (err) {
-    if (err.status !== 400) await store.hit(guessKey, PROMO_WINDOW);
+    if (err.status === 400) await store.hit(guessKey, PROMO_WINDOW, -1);
     res.status(err.status || 400).json({ error: err.message });
   }
 }));
@@ -299,8 +301,6 @@ app.post('/api/checkout', wrap(async (req, res) => {
 
   const buyer = await buyerDetails(req.body);
   if (buyer.error) return res.status(400).json({ error: buyer.error, field: buyer.field });
-  // One live checkout per email per event: a new attempt first releases the older hold.
-  for (const old of await store.pendingByEmail(event.slug, buyer.email)) await releaseOrder(store, old);
 
   const requested = Array.isArray(req.body?.items) ? req.body.items : [];
   const avail = await availability(event);
@@ -336,12 +336,13 @@ app.post('/api/checkout', wrap(async (req, res) => {
   let promo = null;
   if (req.body?.promo) {
     const guessKey = `promo:${address}`;
-    const seen = await store.peek(guessKey);
-    if (seen.n >= PROMO_FAILS) return tooMany(res, seen.resetAt, 'Too many wrong codes.', { promo: true });
+    const seen = await store.hit(guessKey, PROMO_WINDOW);
+    if (seen.n > PROMO_FAILS) return tooMany(res, seen.resetAt, 'Too many wrong codes.', { promo: true });
     try {
       promo = await findPromo(event, req.body.promo);
+      await store.hit(guessKey, PROMO_WINDOW, -1);
     } catch (err) {
-      if (err.status !== 400) await store.hit(guessKey, PROMO_WINDOW);
+      if (err.status === 400) await store.hit(guessKey, PROMO_WINDOW, -1);
       return res.status(err.status === 400 ? 400 : 409).json({ error: err.message, promo: true });
     }
     const { rule, remaining } = promo;
@@ -360,6 +361,8 @@ app.post('/api/checkout', wrap(async (req, res) => {
   const fee = demoMode ? 0 : serviceFee(subtotal, count);
   const total = subtotal + fee;
   const expiresAt = new Date(Date.now() + HOLD_MINUTES * 60_000 + 30_000).toISOString();
+  // One live checkout per email per event: release the older hold only once this attempt is valid.
+  for (const old of await store.pendingByEmail(event.slug, buyer.email)) await releaseOrder(store, old);
   const order = await store.createOrder({ eventSlug: event.slug, items, total, expiresAt, name: buyer.name, email: buyer.email, ipHash: address });
 
   // Re-check after holding: if two buyers raced for the last tickets on different
@@ -545,16 +548,17 @@ app.post('/api/admin/login', wrap(async (req, res) => {
   if (!ADMIN_PASSWORD) return res.status(503).json({ error: 'Set ADMIN_PASSWORD to use the door app.' });
   const store = await getStore();
   const key = `login:${addressOf(req)}`;
-  const seen = await store.peek(key);
+  // Count every attempt first (so parallel guesses can't all slip under the limit); a right password takes it back.
+  const seen = await store.hit(key, 15 * 60_000);
   // Locked: answer before looking at the password, so a guess made now can't succeed.
-  if (seen.n >= LOGIN_FAILS) return tooMany(res, seen.resetAt, 'Too many wrong passwords from this network.');
+  if (seen.n > LOGIN_FAILS) return tooMany(res, seen.resetAt, 'Too many wrong passwords from this network.');
   const role = await roleFor(req.body?.password);
   if (!role) {
-    await store.hit(key, 15 * 60_000);
     // Log a spread-out attack, never lock everyone: that would also shut the door staff out.
     if ((await store.hit('login:all', 3600_000)).n === 101) console.warn('Staff sign-in: more than 100 wrong passwords in the last hour.');
     return res.status(401).json({ error: 'Wrong password.' });
   }
+  await store.hit(key, 15 * 60_000, -1);
   const exp = Date.now() + TOKEN_MS;
   res.json({ role, token: await signToken(role, exp), expiresAt: new Date(exp).toISOString() });
 }));
