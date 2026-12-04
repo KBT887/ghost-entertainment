@@ -145,6 +145,27 @@ test('20 walk-ins from different phones at once all count', async () => {
   assert.equal((await store.kvGet(`walkinlog:${event.slug}`)).length, 20);
 });
 
+test('check-in: a ticket only admits at its own event, and undo still works', async () => {
+  const { token } = (await login('owner-pass-1')).data;
+  const r = await checkout(newIp(), 'ge.test.door@gmail.com');
+  const store = await getStore();
+  const { code } = (await store.getOrder(new URL(r.data.url, base).searchParams.get('order'))).tickets[0];
+  const otherNight = { ...event, slug: 'test-other-night', name: 'Other Night' };
+  events.push(otherNight);
+  try {
+    const scan = (eventSlug) => call('/api/admin/checkin', { token, body: { code, eventSlug } });
+    const wrong = await scan(otherNight.slug);
+    assert.equal(wrong.status, 409);
+    assert.equal(wrong.data.result, 'wrong-event');
+    assert.match(wrong.data.error, new RegExp(`for ${event.name}, not Other Night`));
+    assert.equal((await scan(undefined)).status, 400);
+    assert.equal((await store.findTicket(code)).ticket.checkedInAt, null); // refused scans admit nobody
+    assert.equal((await scan(event.slug)).data.result, 'admitted');
+    assert.equal((await call('/api/admin/checkin/undo', { token, body: { code } })).status, 200);
+    assert.equal((await scan(event.slug)).data.result, 'admitted');
+  } finally { events.splice(events.indexOf(otherNight), 1); }
+});
+
 test('checkout: 30 attempts per address per 10 minutes, then 429', async () => {
   const ip = newIp();
   for (let i = 0; i < 30; i++) assert.equal((await call('/api/checkout', { ip, body: { eventSlug: 'no-such-event' } })).status, 404);

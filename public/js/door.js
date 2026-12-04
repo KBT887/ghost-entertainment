@@ -246,7 +246,7 @@ async function check(raw, ladies) {
   inFlight = true;
   lastCode = code; lastAt = Date.now();
   try {
-    const r = await adminApi('/api/admin/checkin', { method: 'POST', body: { code, ladies } });
+    const r = await adminApi('/api/admin/checkin', { method: 'POST', body: { code, ladies, eventSlug } });
     if (r.result === 'verify') {
       pending = code;
       show('verify', {
@@ -269,7 +269,10 @@ async function check(raw, ladies) {
     refresh().catch(() => {});
   } catch (err) {
     pending = '';
-    if (err.status === 404 || err.status === 410) show('bad', { word: 'Not valid', sub: err.status === 410 ? err.message : `No paid ticket matches ${code}. Offer Last Call at the door.` });
+    if (err.status === 404) show('bad', { word: 'Not valid', sub: `No paid ticket matches ${code}. Offer Last Call at the door.` });
+    else if (err.status === 409) show('bad', { word: 'Wrong night', sub: err.message });
+    else if (err.status === 410) show('bad', { word: 'Not valid', sub: err.message });
+    else if (err.status === 400) show('signal', { word: 'Reload', sub: err.message });
     else show('signal', { word: 'No signal', sub: `Couldn't reach the ticket list. Check the connection and scan ${code} again.` });
   } finally {
     inFlight = false;
