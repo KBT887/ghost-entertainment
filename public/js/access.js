@@ -1,4 +1,4 @@
-import { api } from './common.js';
+import { api, signIn } from './common.js';
 
 // Admin → Door access: change the door password after every party so past door staff and security
 // lose access, then hand the new one to the next team. Owner password only.
@@ -10,7 +10,15 @@ const adminApi = (path, opts = {}) => api(path, { ...opts, headers: { 'x-admin-k
 const when = (iso) => new Date(iso).toLocaleString('en-CA', { timeZone: 'America/Toronto', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 if (key) unlock();
-$('login-form').addEventListener('submit', (e) => { e.preventDefault(); key = $('pw').value; unlock(true); });
+$('login-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try { key = await signIn($('pw').value, staff); } catch (err) {
+    $('login-err').textContent = err.message;
+    $('login-err').hidden = false;
+    return;
+  }
+  unlock(true);
+});
 $('lock').addEventListener('click', () => { sessionStorage.removeItem('ge-door'); location.reload(); });
 
 async function unlock(fromForm = false) {
