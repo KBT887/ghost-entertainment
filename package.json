@@ -8,6 +8,7 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "build": "node scripts/build.mjs",
+    "test": "node --test --test-concurrency=1 tests/*.test.js",
     "media": "node scripts/media.mjs"
   },
   "dependencies": {
