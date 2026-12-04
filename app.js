@@ -124,13 +124,14 @@ async function upgradeFee(event) {
   return Math.max(0, guys - treats.price);
 }
 
-// Public view: no ticket numbers anywhere: no capacity, no tier quantities, no "N left",
+// Public view: the venue's maximum capacity, but no sales numbers: no tier quantities, no "N left",
 // and the per-order max is the flat order cap, so the picker can't be used to probe what's left.
 async function publicEvent(e) {
-  const { tiers, eventbriteId, eventbriteName, eventbriteFinal, manualSales, capacity, ...rest } = e;
+  const { tiers, eventbriteId, eventbriteName, eventbriteFinal, manualSales, ...rest } = e;
   const a = await availability(e);
   return {
     ...rest,
+    capacity: Number(e.capacity),
     tiers: a.tiers.map(({ overBy, left, quantity, maxPerOrder, ...t }) => ({ ...t, left: null, quantity: null, maxPerOrder: maxPerOrder > 0 ? MAX_PER_ORDER : 0 })),
     soldOut: a.soldOut,
     ended: Date.now() >= Date.parse(e.endsAt), // the night is over: pages switch to recap mode
@@ -1164,6 +1165,9 @@ app.get('/admin', (_req, res) => res.sendFile(path.join(pub, 'admin.html')));
 app.get('/revenue', (_req, res) => res.sendFile(path.join(pub, 'revenue.html')));
 app.get('/staff', (_req, res) => res.sendFile(path.join(pub, 'staff.html')));
 app.get('/access', (_req, res) => res.sendFile(path.join(pub, 'access.html')));
+// A missing page falls through to the 404 page instead of an error.
+app.get('/privacy', (_req, res, next) => res.sendFile(path.join(pub, 'privacy.html'), (err) => err && next()));
+app.get('/terms', (_req, res, next) => res.sendFile(path.join(pub, 'terms.html'), (err) => err && next()));
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }));
 app.use((_req, res) => res.status(404).type('html').send(notFoundHtml));
 

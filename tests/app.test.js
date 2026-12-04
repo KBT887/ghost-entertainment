@@ -38,6 +38,13 @@ const login = (password, ip = newIp()) => call('/api/admin/login', { ip, body: {
 const checkout = (ip, email, qty = 1, extra = {}) => call('/api/checkout', { ip, body: {
   eventSlug: event.slug, name: 'Test Buyer', email, items: [{ tierId: 'tricks', qty }], ...extra } });
 
+test('public event shows the venue capacity but still no sales numbers', async () => {
+  const { data } = await call(`/api/events/${event.slug}`);
+  assert.equal(data.capacity, event.capacity);
+  for (const t of data.tiers) { assert.equal(t.quantity, null); assert.equal(t.left, null); assert.equal(t.overBy, undefined); }
+  assert.equal(data.manualSales, undefined);
+});
+
 test('counter: hit counts within a window and starts over after it', async () => {
   const store = await getStore();
   assert.equal((await store.hit('t:w', 60)).n, 1);
