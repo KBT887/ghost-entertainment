@@ -126,7 +126,7 @@ Signing in goes through `POST /api/admin/login`, which trades the password for a
 
 **Scanning.** `public/js/qr-scan.js` uses the browser's `BarcodeDetector` when it reads QR codes, and falls back to the jsQR library otherwise. `door.js` ignores the same code for four seconds and runs one check at a time. Staff can also type a code, or look a buyer up by email (`GET /api/admin/lookup`).
 
-**Check-in.** `POST /api/admin/checkin` calls `store.checkIn()`. In Postgres this is one `update ... where checked_in_at is null`, so two phones cannot both admit one ticket.
+**Check-in.** `door.js` sends the code with the slug of the night it is scanning. A ticket bought for another event gets 409 and a "Wrong night" screen that names its event; a request without a known slug gets 400. Otherwise `POST /api/admin/checkin` calls `store.checkIn()`. In Postgres this is one `update ... where checked_in_at is null`, so two phones cannot both admit one ticket.
 
 ![The door app after a valid ticket: a green screen with the word Admit, the guest's name and the ticket code](img/door-admit.jpg)
 
@@ -142,10 +142,11 @@ Signing in goes through `POST /api/admin/login`, which trades the password for a
 
 ```mermaid
 sequenceDiagram
-  Phone->>Server: POST /api/admin/checkin (code, x-admin-key)
+  Phone->>Server: POST /api/admin/checkin (code, eventSlug, x-admin-key)
   Server->>Server: roleFor(): owner or door
   Server->>Store: findTicket(code)
   Store-->>Server: ticket and order
+  Server-->>Phone: another event? 409 wrong night
   Server-->>Phone: refunded? 410 invalid
   Server-->>Phone: Treats ticket? verify
   Phone->>Server: same call with ladies=lady

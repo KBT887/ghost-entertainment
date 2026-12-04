@@ -1088,7 +1088,14 @@ app.get('/api/admin/lookup', requireDoor, wrap(async (req, res) => {
 app.post('/api/admin/checkin', requireDoor, wrap(async (req, res) => {
   const store = await getStore();
   const code = String(req.body?.code || '').trim().toUpperCase();
+  // Codes are looked up across all events, so the door page names the night it is scanning for.
+  const doorEvent = findEvent(String(req.body?.eventSlug || ''));
+  if (!doorEvent) return res.status(400).json({ error: 'The door page does not know which night it is scanning. Reload the page.' });
   const found = await store.findTicket(code);
+  if (found?.order && found.order.eventSlug !== doorEvent.slug) {
+    const other = findEvent(found.order.eventSlug);
+    return res.status(409).json({ result: 'wrong-event', error: `${code} is a ticket for ${other?.name || 'another night'}, not ${doorEvent.name}. Not valid tonight.` });
+  }
   if (found?.order?.status === 'refunded') return res.status(410).json({ result: 'invalid', error: `${code} was refunded. Not valid.` });
   // Ladies tickets are not admitted on the scan alone: staff confirm who is holding it.
   const ladies = String(req.body?.ladies || '');
