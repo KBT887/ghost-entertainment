@@ -158,6 +158,8 @@ async function buyerDetails(body) {
 
 async function markPaid(order, extra = {}) {
   const store = await getStore();
+  // A refund is final: a late webhook or an old success link must never bring the tickets back.
+  if (order.status === 'refunded') return order;
   if (order.status !== 'paid') {
     order = await store.updateOrder(order.id, { status: 'paid', paidAt: new Date().toISOString(), ...extra });
   }
@@ -472,11 +474,11 @@ app.get('/api/orders/confirm', wrap(async (req, res) => {
       const session = await stripe.checkout.sessions.retrieve(order.stripeSessionId);
       if (session.payment_status === 'paid') order = await markPaid(order, paidDetails(session));
     }
-    if (order.status === 'refunded') return res.status(410).json({ error: 'This order was refunded, so its tickets are no longer valid.' });
-    if (order.status !== 'paid') return res.status(402).json({ error: 'This order has not been paid.' });
   } else {
     return res.status(400).json({ error: 'Missing order reference.' });
   }
+  if (order.status === 'refunded') return res.status(410).json({ error: 'This order was refunded, so its tickets are no longer valid.' });
+  if (order.status !== 'paid') return res.status(402).json({ error: 'This order has not been paid.' });
   res.json(await orderView(order));
 }));
 

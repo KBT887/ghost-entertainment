@@ -80,7 +80,7 @@ sequenceDiagram
   Server-->>Browser: tickets with QR images
 ```
 
-On a full refund, the `charge.refunded` webhook marks the order `refunded`, and the door app rejects its tickets (`app.js`, `POST /api/admin/checkin`).
+On a full refund, the `charge.refunded` webhook marks the order `refunded`, and the door app rejects its tickets (`app.js`, `POST /api/admin/checkin`). A refund is final: `markPaid()` leaves a refunded order alone, so a late `checkout.session.completed` webhook or an old `/success?session_id=...` link cannot turn it back into `paid`, and the confirmation page answers 410.
 
 ## Demo mode
 
