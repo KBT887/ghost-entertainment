@@ -92,7 +92,7 @@ A pending order holds its tickets until it expires. `holding()` in `lib/store.js
 
 `availability()` in `app.js` adds Eventbrite sales, manual sales listed in `data/events.js` and the store's holds, then compares them with each tier's `quantity` and the event's `capacity`.
 
-The hold lasts 30 minutes (`HOLD_MINUTES`). Backing out of Stripe calls `POST /api/checkout/cancel`, which frees the tickets. If the buyer walks away, Stripe sends `checkout.session.expired` and the order becomes `expired`.
+The hold lasts 30 minutes (`HOLD_MINUTES`). Backing out of Stripe calls `POST /api/checkout/cancel`, which frees the tickets. If the buyer walks away, Stripe sends `checkout.session.expired` and the order becomes `expired`. Starting a new checkout releases the browser's previous hold: `public/js/event.js` keeps the last order id and access token in `localStorage` (`ge-hold:<slug>`) and sends them back, and the server cancels that order only when the token matches (`tokenMatches()`). Knowing a buyer's email is not enough.
 
 After creating the order, `POST /api/checkout` calls `availability()` a second time. If the numbers went over, the new order is set to `failed` and the buyer gets a "just sold out" message. This re-check is not a database lock. Two buyers who race for the last ticket can both be turned away.
 

@@ -182,6 +182,8 @@ test('checkout works and saves a hashed address, never the raw one', async () =>
   assert.equal(order.status, 'paid'); // demo mode
   assert.match(order.ipHash, /^[\w-]{22}$/);
   assert.ok(!JSON.stringify(order).includes(ip));
+  assert.equal((await call(`/api/orders/confirm?order=${order.id}&t=${order.accessToken}`)).status, 200);
+  assert.equal((await call(`/api/orders/confirm?order=${order.id}&t=${'x'.repeat(order.accessToken.length)}`)).status, 404);
 });
 
 // Demo checkouts are paid at once, so unpaid holds are made directly in the store.
@@ -206,12 +208,17 @@ test('checkout: at most 30 unpaid tickets held from one address', async () => {
   assert.equal((await checkout(newIp(), 'ge.test.fifth@gmail.com', 2)).status, 200); // another address is fine
 });
 
-test('checkout: a new checkout with the same email releases its older unpaid order', async () => {
+test('checkout: only the browser holding the access token can release its older unpaid order', async () => {
   const ip = newIp();
   const old = await hold(await addressHash(ip), 'ge.test.again@gmail.com', 3);
   const other = await hold('someone-else', 'ge.test.other@gmail.com', 1);
-  assert.equal((await checkout(ip, 'GE.Test.Again@gmail.com')).status, 200);
   const store = await getStore();
+  // Someone who only knows the email (or guesses a token) cannot cancel it.
+  assert.equal((await checkout(newIp(), 'GE.Test.Again@gmail.com')).status, 200);
+  assert.equal((await checkout(newIp(), 'ge.test.again@gmail.com', 1, { hold: { order: old.id, t: 'x'.repeat(old.accessToken.length) } })).status, 200);
+  assert.equal((await store.getOrder(old.id)).status, 'pending');
+  // The buyer's own browser sends the token back and releases it.
+  assert.equal((await checkout(ip, 'ge.test.again@gmail.com', 1, { hold: { order: old.id, t: old.accessToken } })).status, 200);
   assert.equal((await store.getOrder(old.id)).status, 'canceled');
   assert.equal((await store.getOrder(other.id)).status, 'pending');
 });

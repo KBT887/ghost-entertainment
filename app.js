@@ -282,6 +282,13 @@ app.post('/api/promo', wrap(async (req, res) => {
   }
 }));
 
+// The order's private access token, compared in constant time.
+function tokenMatches(order, t) {
+  const a = Buffer.from(order?.accessToken || '');
+  const b = Buffer.from(String(t || ''));
+  return !!order && a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
 // Release a pending order's hold (the buyer backed out, or started a new checkout).
 async function releaseOrder(store, order) {
   if (stripe && order.stripeSessionId) {
@@ -364,8 +371,13 @@ app.post('/api/checkout', wrap(async (req, res) => {
   const fee = demoMode ? 0 : serviceFee(subtotal, count);
   const total = subtotal + fee;
   const expiresAt = new Date(Date.now() + HOLD_MINUTES * 60_000 + 30_000).toISOString();
-  // One live checkout per email per event: release the older hold only once this attempt is valid.
-  for (const old of await store.pendingByEmail(event.slug, buyer.email)) await releaseOrder(store, old);
+  // Starting over releases this browser's own earlier hold, proved by its access token (emails are not verified).
+  // Only once this attempt is valid.
+  const prev = req.body?.hold;
+  if (prev?.order) {
+    const old = await store.getOrder(String(prev.order));
+    if (old?.status === 'pending' && old.eventSlug === event.slug && tokenMatches(old, prev.t)) await releaseOrder(store, old);
+  }
   const order = await store.createOrder({ eventSlug: event.slug, items, total, expiresAt, name: buyer.name, email: buyer.email, ipHash: address });
 
   // Re-check after holding: if two buyers raced for the last tickets on different
@@ -433,7 +445,7 @@ app.post('/api/checkout', wrap(async (req, res) => {
       cancel_url: `${base}/events/${event.slug}?canceled=1&order=${order.id}`,
     });
     await store.updateOrder(order.id, { stripeSessionId: session.id });
-    res.json({ url: session.url });
+    res.json({ url: session.url, hold: { order: order.id, t: order.accessToken } });
   } catch (err) {
     await store.updateOrder(order.id, { status: 'failed', error: err.message });
     console.error('Stripe error:', err.message);
@@ -464,9 +476,7 @@ app.get('/api/orders/confirm', wrap(async (req, res) => {
     order = await markPaid(order, paidDetails(session));
   } else if (req.query.order && req.query.t) {
     order = await store.getOrder(String(req.query.order));
-    const a = Buffer.from(order?.accessToken || '');
-    const b = Buffer.from(String(req.query.t));
-    if (!order || a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    if (!tokenMatches(order, req.query.t)) {
       return res.status(404).json({ error: 'Order not found.' });
     }
     // Opened from the receipt link: make sure it was actually paid.
