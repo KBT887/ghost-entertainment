@@ -10,6 +10,7 @@ data/eventbrite.json
 
 .vercel
 .env*
+!.env.example
 
 # private data (guest email fingerprints, past revenue): deployed, never committed
 data/private.js
