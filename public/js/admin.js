@@ -1,4 +1,4 @@
-import { api, esc, money, hydrateIcons, toast } from './common.js';
+import { api, signIn, esc, money, hydrateIcons, toast } from './common.js';
 import { capPanel, renderCap } from './cap.js';
 
 hydrateIcons();
@@ -11,9 +11,13 @@ const adminApi = (path, opts = {}) => api(path, { ...opts, headers: { 'x-admin-k
 
 if (key) unlock();
 
-$('login-form').addEventListener('submit', (e) => {
+$('login-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  key = $('pw').value;
+  try { key = await signIn($('pw').value); } catch (err) {
+    $('login-err').textContent = err.message;
+    $('login-err').hidden = false;
+    return;
+  }
   unlock(true);
 });
 $('lock').addEventListener('click', () => {

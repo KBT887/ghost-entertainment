@@ -1,6 +1,6 @@
 // Ghost Staff app. Loaded first on /door, /revenue and /admin.
 // Installed to the home screen it opens full screen; this script then:
-//  - keeps the staff member signed in until they tap Lock (the pages keep the password in sessionStorage,
+//  - keeps the staff member signed in until they tap Lock (the pages keep a sign-in token, never the password, in sessionStorage,
 //    which an app loses every time it is closed, so it is mirrored to this phone's storage, in the app only);
 //  - adds a bottom tab bar (Door · Revenue · Promos · Admin) within thumb reach; Lock stays at the top;
 //    staff on the door password only get the Door page (no bottom bar);

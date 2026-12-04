@@ -25,6 +25,11 @@ const MAX_PER_ORDER = 10;
 export const SERVICE_FEE_PER_TICKET = 132; // cents
 export const serviceFee = (subtotal, tickets) => (subtotal > 0 ? SERVICE_FEE_PER_TICKET * tickets : 0);
 const HOLD_MINUTES = 30; // Stripe's minimum Checkout expiry
+const CHECKOUT_TRIES = 30;       // per address per 10 minutes
+const MAX_HELD_PER_ADDRESS = 30; // unpaid tickets held from one address for one event
+// Wrong promo codes per address per 10 minutes: a 100%-off code issues tickets without Stripe.
+const PROMO_FAILS = 10;
+const PROMO_WINDOW = 10 * 60_000;
 
 export const stripe = STRIPE_KEY ? new Stripe(STRIPE_KEY) : null;
 const onVercel = !!process.env.VERCEL;
@@ -259,16 +264,32 @@ app.get('/api/events/:slug', wrap(async (req, res) => {
 app.post('/api/promo', wrap(async (req, res) => {
   const event = findEvent(String(req.body?.eventSlug || ''));
   if (!event) return res.status(404).json({ error: 'Event not found.' });
+  const store = await getStore();
+  const guessKey = `promo:${addressOf(req)}`;
+  const seen = await store.peek(guessKey);
+  if (seen.n >= PROMO_FAILS) return tooMany(res, seen.resetAt, 'Too many wrong codes.');
   try {
     const { rule, remaining } = await findPromo(event, req.body?.code);
     res.json(publicPromo(rule, remaining, event));
   } catch (err) {
+    if (err.status !== 400) await store.hit(guessKey, PROMO_WINDOW);
     res.status(err.status || 400).json({ error: err.message });
   }
 }));
 
+// Release a pending order's hold (the buyer backed out, or started a new checkout).
+async function releaseOrder(store, order) {
+  if (stripe && order.stripeSessionId) {
+    try { await stripe.checkout.sessions.expire(order.stripeSessionId); } catch { /* already done */ }
+  }
+  await store.updateOrder(order.id, { status: 'canceled' });
+}
+
 app.post('/api/checkout', wrap(async (req, res) => {
   const store = await getStore();
+  const address = addressOf(req);
+  const attempts = await store.hit(`checkout:${address}`, 10 * 60_000);
+  if (attempts.n > CHECKOUT_TRIES) return tooMany(res, attempts.resetAt, 'Too many checkout attempts from this network.');
   const event = findEvent(String(req.body?.eventSlug || ''));
   if (!event) return res.status(404).json({ error: 'Event not found.' });
   if (Date.now() >= Date.parse(event.endsAt)) return res.status(409).json({ error: 'This night is over. Follow @ghost_.entertainment for the next one.' });
@@ -278,6 +299,8 @@ app.post('/api/checkout', wrap(async (req, res) => {
 
   const buyer = await buyerDetails(req.body);
   if (buyer.error) return res.status(400).json({ error: buyer.error, field: buyer.field });
+  // One live checkout per email per event: a new attempt first releases the older hold.
+  for (const old of await store.pendingByEmail(event.slug, buyer.email)) await releaseOrder(store, old);
 
   const requested = Array.isArray(req.body?.items) ? req.body.items : [];
   const avail = await availability(event);
@@ -304,13 +327,21 @@ app.post('/api/checkout', wrap(async (req, res) => {
     return res.status(400).json({ error: "Please confirm you understand TREATS is a ladies' ticket." });
   }
   if (count > MAX_PER_ORDER) return res.status(400).json({ error: `Max ${MAX_PER_ORDER} tickets per order.` });
+  // Real buyers share one campus Wi-Fi address during a drop, so this stays generous on purpose.
+  if ((await store.heldByAddress(event.slug, address)) + count > MAX_HELD_PER_ADDRESS) {
+    return res.status(429).json({ error: 'Too many unpaid tickets are on hold from your network right now. Try again in a minute, or switch to mobile data.' });
+  }
 
   // Promo code: a discount on each eligible ticket (the service fee stays).
   let promo = null;
   if (req.body?.promo) {
+    const guessKey = `promo:${address}`;
+    const seen = await store.peek(guessKey);
+    if (seen.n >= PROMO_FAILS) return tooMany(res, seen.resetAt, 'Too many wrong codes.', { promo: true });
     try {
       promo = await findPromo(event, req.body.promo);
     } catch (err) {
+      if (err.status !== 400) await store.hit(guessKey, PROMO_WINDOW);
       return res.status(err.status === 400 ? 400 : 409).json({ error: err.message, promo: true });
     }
     const { rule, remaining } = promo;
@@ -329,7 +360,7 @@ app.post('/api/checkout', wrap(async (req, res) => {
   const fee = demoMode ? 0 : serviceFee(subtotal, count);
   const total = subtotal + fee;
   const expiresAt = new Date(Date.now() + HOLD_MINUTES * 60_000 + 30_000).toISOString();
-  const order = await store.createOrder({ eventSlug: event.slug, items, total, expiresAt, name: buyer.name, email: buyer.email });
+  const order = await store.createOrder({ eventSlug: event.slug, items, total, expiresAt, name: buyer.name, email: buyer.email, ipHash: address });
 
   // Re-check after holding: if two buyers raced for the last tickets on different
   // servers, the later one is released instead of overselling.
@@ -408,12 +439,7 @@ app.post('/api/checkout', wrap(async (req, res) => {
 app.post('/api/checkout/cancel', wrap(async (req, res) => {
   const store = await getStore();
   const order = await store.getOrder(String(req.body?.orderId || ''));
-  if (order && order.status === 'pending') {
-    if (stripe && order.stripeSessionId) {
-      try { await stripe.checkout.sessions.expire(order.stripeSessionId); } catch { /* already done */ }
-    }
-    await store.updateOrder(order.id, { status: 'canceled' });
-  }
+  if (order && order.status === 'pending') await releaseOrder(store, order);
   res.json({ ok: true });
 }));
 
@@ -474,10 +500,70 @@ async function roleFor(key) {
   if (dp?.hash && dp?.salt && sameBytes(hashPw(given, dp.salt), Buffer.from(dp.hash, 'hex'))) return 'door';
   return null;
 }
+
+// Sign-in tokens: `role.expiry.signature`, checked on any server instance with no shared memory.
+// The owner key comes from ADMIN_PASSWORD (scrypt, so a token can't be used to guess the password offline);
+// the door key also mixes in the door password's hash and salt. Changing ADMIN_PASSWORD voids every token,
+// changing or removing the door password voids every door token (on other instances within the 10 s cache).
+const TOKEN_MS = 7 * 86400_000;
+const OWNER_KEY = ADMIN_PASSWORD ? crypto.scryptSync(ADMIN_PASSWORD, `ge-staff-token:${process.env.TICKET_SECRET || ''}`, 32) : null;
+async function tokenKey(role) {
+  if (!OWNER_KEY) return null;
+  if (role === 'owner') return crypto.createHmac('sha256', OWNER_KEY).update('owner').digest();
+  const dp = await doorPassRecord();
+  return dp?.hash && dp?.salt ? crypto.createHmac('sha256', OWNER_KEY).update(`door:${dp.salt}:${dp.hash}`).digest() : null;
+}
+const tokenSig = (key, body) => crypto.createHmac('sha256', key).update(body).digest('base64url');
+async function signToken(role, exp) {
+  const body = `${role}.${exp}`;
+  return `${body}.${tokenSig(await tokenKey(role), body)}`;
+}
+async function roleForToken(token) {
+  const parts = String(token || '').split('.');
+  const [role, exp, sig] = parts;
+  if (parts.length !== 3 || !['owner', 'door'].includes(role) || !(Number(exp) > Date.now())) return null;
+  const key = await tokenKey(role);
+  return key && sameBytes(Buffer.from(sig), Buffer.from(tokenSig(key, `${role}.${exp}`))) ? role : null;
+}
+
+// Vercel sets x-real-ip itself, overwriting anything the client sent; req.ip is the local fallback.
+const clientIp = (req) => String(req.get('x-real-ip') || req.ip || '');
+// Counters and orders keep a keyed hash of the address, never the address.
+const IP_KEY = crypto.createHash('sha256').update(`ge-address:${process.env.TICKET_SECRET || ''}:${ADMIN_PASSWORD}`).digest();
+const addressOf = (req) => crypto.createHmac('sha256', IP_KEY).update(clientIp(req)).digest('base64url').slice(0, 22);
+function tooMany(res, resetAt, msg, extra = {}) {
+  const s = Math.max(1, Math.ceil((resetAt - Date.now()) / 1000));
+  const m = Math.ceil(s / 60);
+  res.set('Retry-After', String(s));
+  return res.status(429).json({ error: `${msg} Try again in ${m} minute${m === 1 ? '' : 's'}.`, ...extra });
+}
+
+// Staff sign in once and get a token, so a signed-in door phone keeps working even while its shared
+// venue address is locked out by someone else's wrong guesses.
+const LOGIN_FAILS = 10;
+app.post('/api/admin/login', wrap(async (req, res) => {
+  if (!ADMIN_PASSWORD) return res.status(503).json({ error: 'Set ADMIN_PASSWORD to use the door app.' });
+  const store = await getStore();
+  const key = `login:${addressOf(req)}`;
+  const seen = await store.peek(key);
+  // Locked: answer before looking at the password, so a guess made now can't succeed.
+  if (seen.n >= LOGIN_FAILS) return tooMany(res, seen.resetAt, 'Too many wrong passwords from this network.');
+  const role = await roleFor(req.body?.password);
+  if (!role) {
+    await store.hit(key, 15 * 60_000);
+    // Log a spread-out attack, never lock everyone: that would also shut the door staff out.
+    if ((await store.hit('login:all', 3600_000)).n === 101) console.warn('Staff sign-in: more than 100 wrong passwords in the last hour.');
+    return res.status(401).json({ error: 'Wrong password.' });
+  }
+  const exp = Date.now() + TOKEN_MS;
+  res.json({ role, token: await signToken(role, exp), expiresAt: new Date(exp).toISOString() });
+}));
+
+// Every other admin route takes the token only, never a raw password.
 // owner only
 function requireAdmin(req, res, next) {
   if (!ADMIN_PASSWORD) return res.status(503).json({ error: 'Set ADMIN_PASSWORD to use the door app.' });
-  roleFor(req.headers['x-admin-key']).then((role) => {
+  roleForToken(req.headers['x-admin-key']).then((role) => {
     if (role === 'owner') { req.role = role; return next(); }
     if (role === 'door') return res.status(403).json({ error: 'The door password only opens the Door page.', role });
     res.status(401).json({ error: 'Wrong password.' });
@@ -486,7 +572,7 @@ function requireAdmin(req, res, next) {
 // owner or door staff
 function requireDoor(req, res, next) {
   if (!ADMIN_PASSWORD) return res.status(503).json({ error: 'Set ADMIN_PASSWORD to use the door app.' });
-  roleFor(req.headers['x-admin-key']).then((role) => {
+  roleForToken(req.headers['x-admin-key']).then((role) => {
     if (!role) return res.status(401).json({ error: 'Wrong password.' });
     req.role = role;
     next();

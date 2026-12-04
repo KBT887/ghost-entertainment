@@ -1,4 +1,4 @@
-import { api, esc, money, icons, hydrateIcons } from './common.js';
+import { api, signIn, esc, money, icons, hydrateIcons } from './common.js';
 import { startScanner, cameraErrorMessage } from './qr-scan.js';
 
 // Door check-in (rebuilt Nov 5 from reports/Event door check in design.md):
@@ -13,7 +13,7 @@ try { staff = localStorage.getItem('ge-door-staff') || ''; } catch { /* private 
 let scanning = false;
 let tick = 0;   // the 15 s refresh
 
-// Any "wrong password" answer means the door password was changed (or turned off): sign this phone out right away.
+// Any 401 means the sign-in ended (door password changed or turned off, or the 7-day token ran out): sign this phone out right away.
 const adminApi = (path, opts = {}) => api(path, { ...opts, headers: { 'x-admin-key': key, 'x-door-staff': staff } })
   .catch((err) => { if (err.status === 401 && !$('app').hidden) signedOut(); throw err; });
 function signedOut() {
@@ -27,7 +27,7 @@ function signedOut() {
   $('lock').hidden = true;
   $('login').hidden = false;
   $('pw').value = '';
-  $('login-err').textContent = 'The door password was changed. Ask the owner for the new one.';
+  $('login-err').textContent = 'You were signed out. If the door password changed, ask the owner for the new one.';
   $('login-err').hidden = false;
 }
 
@@ -36,9 +36,13 @@ if (key && staff) unlock();
 
 $('login-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  key = $('pw').value;
   staff = $('staff').value.trim();
   try { localStorage.setItem('ge-door-staff', staff); } catch { /* private mode */ }
+  try { key = await signIn($('pw').value, staff); } catch (err) {
+    $('login-err').textContent = err.message;
+    $('login-err').hidden = false;
+    return;
+  }
   unlock(true);
 });
 

@@ -61,6 +61,10 @@ export async function api(path, opts = {}) {
   return data;
 }
 
+// Staff sign-in: trades the password for a 7-day token. Pages keep only the token, never the password.
+export const signIn = (password, staff = '') =>
+  api('/api/admin/login', { method: 'POST', body: { password }, headers: { 'x-door-staff': staff } }).then((r) => r.token);
+
 export function toast(msg, ms = 3600) {
   let el = document.querySelector('.toast');
   if (!el) {
