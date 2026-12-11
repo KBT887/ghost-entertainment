@@ -250,3 +250,14 @@ test('a burst of parallel guesses gets no more than 10 tries', async () => {
   assert.equal(rs.filter((r) => r.status === 401).length, 10);
   assert.equal(rs.filter((r) => r.status === 429).length, 20);
 });
+
+test('buyers CSV: a name or email that starts like a formula is saved as plain text', async () => {
+  const owner = (await login('owner-pass-1')).data.token;
+  const r = await checkout(newIp(), '+ge.test.formula@gmail.com', 1, { name: '=HYPERLINK("http://evil.example","Click")' });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  const res = await fetch(`${base}/api/admin/buyers?format=csv&event=${event.slug}`, { headers: { 'x-admin-key': owner } });
+  const csv = await res.text();
+  assert.match(csv, /"'=HYPERLINK\(""http:\/\/evil\.example"",""Click""\)"/);
+  assert.match(csv, /"'\+ge\.test\.formula@gmail\.com"/);
+  assert.ok(!/"=HYPERLINK/.test(csv));
+});

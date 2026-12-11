@@ -638,7 +638,9 @@ app.get('/api/admin/buyers', requireAdmin, wrap(async (req, res) => {
   }
   const buyers = [...byEmail.values()];
   if (req.query.format === 'csv') {
-    const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    // A buyer types their own name and email, so a cell that starts with = + - @ (or a tab/return) would run as a
+    // formula in Excel or Sheets. A leading apostrophe makes the spreadsheet treat it as plain text.
+    const cell = (v) => { const s = String(v ?? ''); return `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`; };
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="${slug}-buyers.csv"`);
     return res.send(['Name,Email,Tickets,First bought', ...buyers.map((b) => [b.name, b.email, b.tickets, b.firstBought].map(cell).join(','))].join('\n'));
