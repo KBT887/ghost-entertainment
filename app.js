@@ -336,6 +336,9 @@ app.post('/api/checkout', wrap(async (req, res) => {
   if (items.some((i) => i.tierId === 'treats') && req.body?.ladiesConfirmed !== true) {
     return res.status(400).json({ error: "Please confirm you understand TREATS is a ladies' ticket." });
   }
+  if (req.body?.termsAccepted !== true) {
+    return res.status(400).json({ error: 'Agree to the Terms to continue. If you see no box to tick, refresh the page.' });
+  }
   if (count > MAX_PER_ORDER) return res.status(400).json({ error: `Max ${MAX_PER_ORDER} tickets per order.` });
   // Real buyers share one campus Wi-Fi address during a drop, so this stays generous on purpose.
   if ((await store.heldByAddress(event.slug, address)) + count > MAX_HELD_PER_ADDRESS) {
@@ -437,7 +440,7 @@ app.post('/api/checkout', wrap(async (req, res) => {
         statement_descriptor_suffix: (event.statementSuffix || event.name).toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 22),
       },
       custom_text: {
-        submit: { message: `${event.ageLimit}. All sales final.` },
+        submit: { message: `${event.ageLimit}. All sales final unless we cancel the event. Terms: ghostentertainment.ca/terms` },
         after_submit: { message: 'Your QR tickets appear on the next screen. Your receipt email has a link back to them.' },
       },
       expires_at: Math.floor(Date.parse(expiresAt) / 1000) - 30,
