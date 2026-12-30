@@ -231,3 +231,29 @@ body.shop ::selection { background: var(--accent); color: var(--on-accent); }
               radial-gradient(circle, rgba(11, 8, 8, 0.28) 1.3px, transparent 1.6px) 0 0 / 7px 7px;
 }
 .shop .tier.tk.is-picked .tier-desc { color: var(--on-band); }
+
+/* ---------- terms and privacy: one readable column beside its contents */
+.legal { padding-block: clamp(48px, 7vw, 88px); }
+.legal > header { max-width: 44rem; }
+.legal h1, .legal h2, .legal h3 { text-transform: none; letter-spacing: 0; }
+.legal h1 { font: 500 clamp(3rem, 8vw, 5.5rem)/1 var(--font-display); }
+.legal > header p { margin-top: 20px; font-size: 1.125rem; line-height: 1.55; }
+.legal > header .legal-date { font-size: 0.875rem; color: var(--faint); }
+.legal-grid { display: grid; gap: 48px; margin-top: clamp(40px, 6vw, 72px); }
+.legal nav ol { list-style: decimal; padding-left: 1.5rem; }
+.legal nav a { display: block; padding-block: 10px; }
+.legal-text { max-width: 42rem; counter-reset: legal; line-height: 1.65; }
+.legal-text section { scroll-margin-top: 96px; }
+.legal-text section + section { margin-top: 56px; }
+.legal-text h2 { font: 500 clamp(1.6rem, 3vw, 2rem)/1.15 var(--font-display); counter-increment: legal; }
+.legal-text h2::before { content: counter(legal) ". "; }
+.legal-text h3 { margin-top: 24px; font: 600 1.0625rem/1.4 var(--font-sans); }
+.legal-text p, .legal-text ul { margin-top: 14px; }
+.legal-text h3 + p { margin-top: 4px; }
+.legal-text ul { list-style: disc; padding-left: 1.25rem; }
+.legal-text li + li { margin-top: 8px; }
+.legal-key { padding: clamp(20px, 4vw, 32px); border: 2px solid var(--accent); }
+@media (min-width: 981px) {
+  .legal-grid { grid-template-columns: 15rem minmax(0, 1fr); gap: 72px; }
+  .legal nav[aria-label="On this page"] { position: sticky; top: 104px; align-self: start; }
+}

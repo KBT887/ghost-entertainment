@@ -98,7 +98,7 @@ export const events = [
     ],
     policies: [
       '18+.',
-      'All sales final. No refunds.',
+      'All sales final. If we cancel, you get a full refund. If we move, your ticket stays valid.',
       'Treats tickets are checked at the door.',
       'Sold out online. Every ticket type is gone.',
       'Ticket holders are guaranteed entry. Door sales stop when we are full.',

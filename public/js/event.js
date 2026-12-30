@@ -19,6 +19,8 @@ const els = {
   barBtn: document.getElementById('mb-btn'),
   ladies: document.getElementById('ladies-check'),
   ladiesOk: document.getElementById('ladies-ok'),
+  terms: document.getElementById('terms-check'),
+  termsOk: document.getElementById('terms-ok'),
   buyer: document.getElementById('buyer'),
   name: document.getElementById('buyer-name'),
   email: document.getElementById('buyer-email'),
@@ -42,6 +44,7 @@ for (const f of ['name', 'email']) els[f].addEventListener('input', () => { els[
 const hasTreats = () => (cart.get('treats') || 0) > 0;
 const needsLadiesOk = () => hasTreats() && !els.ladiesOk.checked;
 els.ladiesOk.addEventListener('change', () => { hideError(); update(); });
+els.termsOk.addEventListener('change', () => { hideError(); update(); });
 
 let event = null;
 const cart = new Map(); // tierId -> qty
@@ -323,7 +326,7 @@ function update() {
   els.ladies.hidden = !hasTreats();
   if (!hasTreats()) els.ladiesOk.checked = false;
   const n = count();
-  els.buyer.hidden = n === 0;
+  els.buyer.hidden = els.terms.hidden = n === 0;
   const off = discount();
   const sub = total() - off;
   const fee = feeFor(sub, n);
@@ -335,8 +338,9 @@ function update() {
   else if (promo) promoMessage('');
   els.total.textContent = money(sum);
   els.totalLabel.textContent = n ? `${n} ticket${n > 1 ? 's' : ''}${fee ? ` ${money(sub)} + ${money(fee)} fee` : ''}` : 'Total';
-  els.btn.disabled = n === 0 || needsLadiesOk();
-  els.btn.innerHTML = n && needsLadiesOk() ? 'Tick the box above to continue'
+  els.btn.disabled = n === 0 || needsLadiesOk() || !els.termsOk.checked;
+  els.btn.innerHTML = n && needsLadiesOk() ? "Tick the ladies' ticket box to continue"
+    : n && !els.termsOk.checked ? 'Agree to the Terms to continue'
     : n && sum === 0 ? `Get free tickets ${icons.arrow}`
     : n ? `Checkout · ${money(sum)} ${icons.arrow}` : event?.soldOut ? 'Sold out' : 'Select tickets';
 
@@ -370,6 +374,11 @@ async function checkout() {
     els.ladies.scrollIntoView({ block: 'center', behavior: 'smooth' });
     return;
   }
+  if (!els.termsOk.checked) {
+    showError('Tick the box to agree to the Terms, then check out.');
+    els.terms.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    return;
+  }
   const problem = buyerProblem();
   if (problem) {
     els.buyer.hidden = false;
@@ -391,7 +400,7 @@ async function checkout() {
     const holdKey = `ge-hold:${slug}`;
     let hold;
     try { hold = JSON.parse(localStorage.getItem(holdKey) || 'null') || undefined; } catch {}
-    const r = await api('/api/checkout', { method: 'POST', body: { eventSlug: slug, items, ...buyer(), ladiesConfirmed: els.ladiesOk.checked, promo: promo?.code || undefined, hold } });
+    const r = await api('/api/checkout', { method: 'POST', body: { eventSlug: slug, items, ...buyer(), ladiesConfirmed: els.ladiesOk.checked, termsAccepted: els.termsOk.checked, promo: promo?.code || undefined, hold } });
     try { if (r.hold) localStorage.setItem(holdKey, JSON.stringify(r.hold)); } catch {}
     location.assign(r.url);
   } catch (err) {

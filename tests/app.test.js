@@ -36,7 +36,7 @@ async function call(path, { ip = '198.51.100.1', token, body, staff } = {}) {
 }
 const login = (password, ip = newIp()) => call('/api/admin/login', { ip, body: { password } });
 const checkout = (ip, email, qty = 1, extra = {}) => call('/api/checkout', { ip, body: {
-  eventSlug: event.slug, name: 'Test Buyer', email, items: [{ tierId: 'tricks', qty }], ...extra } });
+  eventSlug: event.slug, name: 'Test Buyer', email, items: [{ tierId: 'tricks', qty }], termsAccepted: true, ...extra } });
 
 test('public event shows the venue capacity but still no sales numbers', async () => {
   const { data } = await call(`/api/events/${event.slug}`);
@@ -249,4 +249,19 @@ test('a burst of parallel guesses gets no more than 10 tries', async () => {
   const rs = await Promise.all(Array.from({ length: 30 }, () => login('wrong', ip)));
   assert.equal(rs.filter((r) => r.status === 401).length, 10);
   assert.equal(rs.filter((r) => r.status === 429).length, 20);
+});
+
+test('checkout needs the buyer to agree to the terms, and both pages load', async () => {
+  for (const termsAccepted of [undefined, false, 'true']) {
+    const r = await checkout(newIp(), 'ge.test.terms@gmail.com', 1, { termsAccepted });
+    assert.equal(r.status, 400);
+    assert.match(r.data.error, /Terms/);
+  }
+  // Agreeing gets past the terms check, on to whether the ticket is on sale.
+  assert.doesNotMatch((await checkout(newIp(), 'ge.test.terms@gmail.com')).data.error || '', /Terms/);
+  for (const p of ['/terms', '/privacy']) {
+    const res = await fetch(base + p);
+    assert.equal(res.status, 200);
+    assert.match(await res.text(), /Last updated/);
+  }
 });
