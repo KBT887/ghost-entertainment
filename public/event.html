@@ -23,7 +23,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders:opsz,wght@10..72,800..900&family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..700&family=Instrument+Sans:wght@400;500;600;700&display=swap">
   <script>document.documentElement.classList.add('js')</script>
   <link rel="stylesheet" href="/styles.css?v=rev11">
-  <link rel="stylesheet" href="/shop.css?v=13">
+  <link rel="stylesheet" href="/shop.css?v=14">
 </head>
 <body class="shop">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -72,7 +72,7 @@
                 <label for="buyer-email">Email</label>
                 <input class="input" id="buyer-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="done" maxlength="254" required>
               </div>
-              <p class="buyer-note">Your tickets and receipt go here.</p>
+              <p class="buyer-note">Your tickets and receipt go here. <a href="/privacy" target="_blank" rel="noopener">How we use your details</a></p>
             </fieldset>
             <label class="ladies-check" id="ladies-check" hidden>
               <input type="checkbox" id="ladies-ok">
@@ -94,6 +94,10 @@
             </div>
             <div class="discount" id="discount-line" hidden><span>Discount</span><strong id="discount">−$0</strong></div>
             <div class="total"><span id="total-label">Total</span><strong id="total" aria-live="polite">$0</strong></div>
+            <label class="ladies-check" id="terms-check" hidden>
+              <input type="checkbox" id="terms-ok">
+              <span><b>I agree to the <a href="/terms" target="_blank" rel="noopener">Terms</a>,</b> including the <a href="/terms#liability" target="_blank" rel="noopener">liability section</a>, which limits my right to sue. No refunds unless the event is cancelled.</span>
+            </label>
             <button class="btn btn--primary btn--block" id="checkout" type="button" disabled>Select tickets</button>
             <p class="fine">Pay with card, Apple Pay or Google Pay.</p>
           </footer>
@@ -113,11 +117,13 @@
       <div class="footer-links">
         <a href="https://www.instagram.com/ghost_.entertainment" target="_blank" rel="noopener"><span data-icon="instagram"></span>@ghost_.entertainment</a>
         <a href="mailto:ghostsentertain@gmail.com"><span data-icon="mail"></span>ghostsentertain@gmail.com</a>
+        <a href="/terms">Terms</a>
+        <a href="/privacy">Privacy</a>
       </div>
       <span>© <span data-year>2026</span> Ghost Entertainment · Windsor, ON</span>
     </div>
   </footer>
 
-  <script type="module" src="/js/event.js?v=band2"></script>
+  <script type="module" src="/js/event.js?v=terms1"></script>
 </body>
 </html>
